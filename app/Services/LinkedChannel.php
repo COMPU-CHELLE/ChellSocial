@@ -28,7 +28,7 @@ class LinkedChannel extends Centro
 
     public function pending()
     {
-        return DB::table('social_posts')->where(['brand_id' => $this->brand, 'network' => 'LinkedIn'])->whereIn('delivery', ['En cola', 'Enviando'])->exists();
+        return DB::table('social_posts')->where(['brand_id' => $this->brand, 'network' => 'LinkedIn'])->whereIn('delivery', ['En cola', 'Enviando', 'Esperando', 'Procesando'])->exists();
     }
 
     public static function guard($id)
@@ -42,22 +42,30 @@ class LinkedChannel extends Centro
         self::guard($brand);
         $c = new self($brand);
         if ($r->input('mode') === 'unlink') {
-            if ($c->pending()) {
-                return back()->withErrors(['li' => 'Cancela primero los envíos pendientes de LinkedIn.']);
+            $removed = DB::transaction(function () use ($brand, $c) {
+                Renewal::lock($brand);
+                if ($c->pending()) {
+                    return false;
+                }
+                $c->query('linkedin')->delete();
+
+                return true;
+            });
+            if (! $removed) {
+                return back()->withErrors(['li' => Renewal::WARNING]);
             }
-            $c->query('linkedin')->delete();
             $r->session()->forget('li.oauth');
 
             return back()->with('notice', 'Conexión de LinkedIn eliminada de ChellSocial.');
         }
-        $client = $r->input('client');
-        $secret = $r->input('password');
+        $keys=SocialKeys::read($brand,'LinkedIn');
+        $client=$keys['id']; $secret=$keys['secret'];
         $org = $r->input('org');
         if ($org === '') {
             $org = null;
         }
         if (! is_string($client) || ! preg_match('/^[a-zA-Z0-9_-]{3,100}$/D', $client) || ! is_string($secret) || strlen($secret) < 5 || strlen($secret) > 512 || ($org !== null && (! is_string($org) || ! preg_match('/^[1-9][0-9]{0,19}$/D', $org)))) {
-            return back()->withErrors(['li' => 'Verifica Client ID, secreto e ID numérico de organización opcional.']);
+            return back()->withErrors(['li' => 'Verifica la organización o consulta al administrador de la plataforma.']);
         }
         $state = Str::random(48);
         $scope = 'openid profile '.($org ? 'w_organization_social' : 'w_member_social');
@@ -97,12 +105,15 @@ class LinkedChannel extends Centro
             $account = $p['org'] ? 'urn:li:organization:'.$p['org'] : 'urn:li:person:'.$me['sub'];
             $label = ($p['org'] ? 'Organización #'.$p['org'].' · ' : 'Perfil · ').($me['name'] ?? $me['sub']);
             $read = str_contains($p['scope'], ' r_');
-            if ($c->pending() && ($c->active()['account'] ?? null) !== $account) {
-                return $back->withErrors(['li' => 'Hay entregas de otra cuenta pendientes.']);
-            }
-            $c->put('linkedin', 'active', compact('account', 'label', 'token', 'expires', 'read'));
+            DB::transaction(function () use ($c, $account, $label, $token, $expires, $read) {
+                Renewal::lock($c->brand); Platform::capacity($c->brand,['LinkedIn']);
+                Renewal::check($c->brand, 'LinkedIn', $c->active()['account'] ?? null, $account);
+                $c->put('linkedin', 'active', compact('account', 'label', 'token', 'expires', 'read'));
+            });
 
             return $back->with('notice', 'LinkedIn conectado. Revisa el destino antes de autorizar cada envío.');
+        } catch (Renewal $e) {
+            return $back->withErrors(['li' => $e->getMessage()]);
         } catch (\Throwable) {
             return $back->withErrors(['li' => 'LinkedIn no confirmó la conexión. Verifica el retorno, productos habilitados y permisos solicitados.']);
         }
@@ -167,7 +178,7 @@ class LinkedChannel extends Centro
             if ($v['actor'] === $p->destination) {
                 continue;
             }
-            $count += $box->ingest('LinkedIn', 'Comentario', $v['id'], null, 'Usuario de LinkedIn', $v['message']['text'] ?? null, gmdate('c',(int) ($v['created']['time'] / 1000)), $v['id'], $p->destination, 'https://www.linkedin.com/feed/update/'.rawurlencode($p->remote_id).'/');
+            $count += $box->ingest('LinkedIn', 'Comentario', $v['id'], null, 'Usuario de LinkedIn', $v['message']['text'] ?? null, gmdate('c', (int) ($v['created']['time'] / 1000)), $v['id'], $p->destination, 'https://www.linkedin.com/feed/update/'.rawurlencode($p->remote_id).'/');
         }
 
         return $count;

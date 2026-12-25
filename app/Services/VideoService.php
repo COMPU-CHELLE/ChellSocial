@@ -51,10 +51,39 @@ class VideoService
         return [$d['creator_username'], $d['creator_nickname'] ?? $d['creator_username'], $d];
     }
 
-    public function connect(int $brand, string $net, #[\SensitiveParameter] string $token, #[\SensitiveParameter] array $oauth = []): string
+    public function connect(int $brand, string $net, #[\SensitiveParameter] string $token, #[\SensitiveParameter] array $oauth = [], ?array $job = null): string
     {
         [$account,$label,$options] = $this->identify($net, $token);
-        DB::table('channels')->updateOrInsert(['brand_id' => $brand, 'network' => $net], ['account' => $account, 'label' => $label, 'secret' => Crypt::encryptString($token), 'renewal' => isset($oauth['refresh_token']) ? Crypt::encryptString($oauth['refresh_token']) : null, 'expires' => isset($oauth['expires_in']) ? time() + (int) $oauth['expires_in'] : null, 'options' => json_encode($options, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($brand, $net, $account, $label, $options, $oauth, $token, $job) {
+            Renewal::lock($brand); Platform::capacity($brand,[$net]);
+            $old = DB::table('channels')->where(['brand_id' => $brand, 'network' => $net])->lockForUpdate()->first();
+            if ($job !== null && (! array_key_exists('expected', $job) || $job['expected'] !== $old?->account || ($old && $old->account !== $account))) {
+                throw new Renewal('La cuenta no coincide con la conexión original. Vuelve a Redes y elige la misma cuenta.');
+            }
+            Renewal::check($brand, $net, $old?->account, $account);
+            $same = $old && $old->account === $account;
+            if ($net === 'TikTok') {
+                $prior = $same ? (json_decode($old->options, true)['open_id'] ?? null) : null;
+                $id = $oauth['open_id'] ?? null;
+                if ($prior && $id !== $prior) {
+                    throw new Renewal('TikTok devolvió otro identificador. Se conserva la conexión local.');
+                }
+                if ($job !== null) {
+                    if (! $id || empty($oauth['refresh_token']) || ! in_array('video.publish', preg_split('/[,\s]+/', $oauth['scope'] ?? ''), true)) {
+                        throw new Renewal('TikTok no confirmó la identidad o el permiso de publicación. Revisa la autorización.');
+                    }
+                    if (! $prior && empty($job['legacy']) && Renewal::jobs($brand, $net)->exists()) {
+                        throw new Renewal(Renewal::WARNING);
+                    }
+                }
+                if ($id) {
+                    $options['open_id'] = $id;
+                }
+            } elseif (isset($oauth['scope']) && ! preg_match('~https://www.googleapis.com/auth/youtube(?:\.upload|\.force-ssl)?(?: |$)~', $oauth['scope'])) {
+                throw new Renewal('YouTube no confirmó el permiso de publicación.');
+            }
+            DB::table('channels')->updateOrInsert(['brand_id' => $brand, 'network' => $net], ['account' => $account, 'label' => $label, 'secret' => Crypt::encryptString($token), 'renewal' => isset($oauth['refresh_token']) ? Crypt::encryptString($oauth['refresh_token']) : ($same ? $old->renewal : null), 'expires' => isset($oauth['expires_in']) ? time() + (int) $oauth['expires_in'] : null, 'options' => json_encode($options, JSON_THROW_ON_ERROR), 'created_at' => $old?->created_at ?? now(), 'updated_at' => now()]);
+        });
 
         return $label;
     }
@@ -88,6 +117,7 @@ class VideoService
     {
         if ($p->network !== 'TikTok') {
             $this->deliver($p, $finish);
+
             return;
         }
         $stage = 'validación local';
@@ -102,7 +132,7 @@ class VideoService
     {
         $code = $res->json('data.fail_reason') ?? $res->json('error.code');
         $detail = is_string($code) && $code !== 'ok' && preg_match('/^[a-zA-Z0-9_.-]{1,65}$/D', $code) ? " · $code" : '';
-        $finish('Revisar', "TikTok · $stage · HTTP ".$res->status().$detail." · revisa el destino.");
+        $finish('Revisar', "TikTok · $stage · HTTP ".$res->status().$detail.' · revisa el destino.');
     }
 
     private function deliver($p, callable $finish, &$stage = null): void
@@ -132,6 +162,7 @@ class VideoService
                 return;
             }
             $this->reportTikTok($finish, $stage, $res);
+
             return;
         }
         $stage = 'cuenta y privacidad';
@@ -167,6 +198,7 @@ class VideoService
         $reference = $res->json('data.publish_id');
         if (! $res->successful() || ! is_string($reference) || $reference === '') {
             $this->reportTikTok($finish, $stage, $res);
+
             return;
         }
         $stage = 'guardar referencia antes de subir';
@@ -194,8 +226,9 @@ class VideoService
         }
         if (! $upload->successful()) {
             $this->reportTikTok($finish, $stage, $upload);
+
             return;
         }
-        $finish('Esperando','TikTok recibió el video.',['container_id' => $reference]);
+        $finish('Esperando', 'TikTok recibió el video.', ['container_id' => $reference]);
     }
 }

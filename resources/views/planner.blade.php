@@ -2,7 +2,9 @@
 @section('content')
 @php
 $base='/empresa/'.$b->id;
-$write=$b->role!=='Lectura';
+$inactive=$b->suspended||($b->paid_until&&$b->paid_until<$today->toDateString());
+$write=$b->role!=='Lectura'&&!$inactive;
+$showCreate=$write&&in_array($page,['inicio','agenda','campana','archivos'],true);
 $link=fn($args=[])=>$base.'?'.http_build_query(array_merge(['day'=>$day->toDateString(),'view'=>$view,'page'=>$page],request()->only(['network','q','state']),$args));
 $week=fn($date)=>$link(['day'=>$date->toDateString()]);
 $dates=collect(range(0,$days-1))->map(fn($i)=>$start->addDays($i));
@@ -11,8 +13,8 @@ $names=['campana'=>'Campaña de diciembre','admin'=>'Administración','envios'=>
 $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','TikTok'=>'♪'];
 @endphp
 <div class="row heading"><div class="grow"><small>{{$today->timezoneName}} · {{mb_strtoupper($today->locale('es')->isoFormat('ddd D MMM YYYY'))}}</small><h1>{{$names[$page]}}</h1></div>
-@if($write)<a class="btn" href="{{$link(['new'=>1])}}">＋ Nueva publicación</a>@endif</div>
-@if($b->suspended||($b->paid_until&&$b->paid_until<$today->toDateString()))<aside>Plan inactivo. La edición del calendario y las entregas están bloqueadas.</aside>@endif
+@if($showCreate)<a class="btn" href="{{$link(['new'=>1])}}">＋ Nueva publicación</a>@endif</div>
+@if($inactive)<aside>Plan inactivo. La edición del calendario y las entregas están bloqueadas.</aside>@endif
 @if($page==='datos') @include('results') @endif
 @if(in_array($page,['inicio','agenda','datos']))
 <div class="row controls"><h2 class="grow">{{$view==='mes'?$start->locale('es')->isoFormat('MMMM YYYY'):($view==='dia'?$start->locale('es')->isoFormat('ddd D MMM YYYY'):$start->locale('es')->isoFormat('D MMM').' – '.$end->subDay()->locale('es')->isoFormat('D MMM YYYY'))}}</h2>
@@ -29,7 +31,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 @foreach($dates as $date)
 @php($ds=$date->toDateString())
 <section class="column {{$ds===$today->toDateString()?'today':''}}">
-<div class="row"><a href="{{$link(['view'=>'dia','day'=>$ds])}}">{{$date->locale('es')->isoFormat('ddd D')}}</a>@if($write)<a class="plus" href="{{$link(['day'=>$ds,'new'=>1])}}">＋</a>@endif</div>
+<div class="row"><a href="{{$link(['view'=>'dia','day'=>$ds])}}">{{$date->locale('es')->isoFormat('ddd D')}}</a>@if($showCreate)<a class="plus" href="{{$link(['day'=>$ds,'new'=>1])}}">＋</a>@endif</div>
 @forelse($groups->get($ds,[]) as $post)
 <a class="card post" href="{{$link(['day'=>$ds,'edit'=>$post->id])}}" title="{{$post->network}} · {{$post->state}}">
 <div class="row"><b class="net {{$post->network}}">{{$labels[$post->network]}}</b><b>{{substr($post->slot,11,5)}}</b></div>

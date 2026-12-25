@@ -10,14 +10,13 @@ if($b->role==='Lectura')unset($menu['bandeja']);
 <nav class="rail"><a class="logo" href="{{$base}}"><i>C</i><span>ChellSocial</span></a>
 @foreach($menu+(isset($centerMode)?[]:['team'=>'Equipo']) as $key=>$label)
 @if(in_array($key,['inicio','redes']))<small>{{$key==='inicio'?'ESPACIO DE TRABAJO':'GESTIÓN'}}</small>@endif
-<a title="{{$label}}" class="{{$page===$key?'active':''}}" href="{{$key==='team'?'#team':$base.(in_array($key,['analisis','informes','bandeja'])?'/centro/':'?page=').$key}}" @if($key==='team') onclick="document.querySelector('#team').showModal();return false" @endif><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{$paths[$key]}}"/></svg><span>{{$label}}</span></a>
+<a title="{{$label}}" class="{{$page===$key?'active':''}}" href="{{$key==='team'?'#team':$base.(in_array($key,['analisis','informes','bandeja'])?'/centro/':'?page=').$key}}" @if($key==='team') onclick="document.querySelector('#team').showModal();return false" @endif><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{$paths[$key]}}"/></svg><span>{{$label}}</span>@if($key==='bandeja')<b class="csDot" id="csSide" hidden></b>@endif</a>
 @endforeach
 <div class="grow"></div><a href="{{$base}}?page=perfil"><i class="avatar">{{mb_strtoupper(mb_substr(auth()->user()->name,0,1))}}</i><span>{{auth()->user()->name}}<br><small>{{$b->role}}</small></span></a></nav>
 <header><button class="soft" aria-label="Menú" onclick="localStorage.fold=document.body.classList.toggle('fold')?'1':'0'">☰</button>
 @if(!empty($details['logo']))<img alt="Logotipo de la empresa" width="34" height="34" style="width:34px;object-fit:contain;margin:0" src="{{$base}}/file/{{$details['logo']}}">@endif
 <select style="border-left:4px solid {{$details['color']??'#5847d9'}}" aria-label="Empresa"  onchange="location.href=this.value">@foreach($brands as $item)<option value="/empresa/{{$item->id}}" @selected($item->id===$b->id)>{{$item->name}}</option>@endforeach</select><div class="grow"></div>
 <button class="soft" title="Cambiar tema" onclick="localStorage.chell=document.body.classList.toggle('dark')?'dark':'light'">◐</button>
-<button class="soft" onclick="document.querySelector('#alerts').showModal()">Avisos · {{$alerts->count()}}</button>
+<button class="soft" type="button" id="csBell" aria-label="Notificaciones" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-3 8h18c-1-2-3-3-3-8M10 21h4M12 2v1"/></svg><span>Avisos</span><b id="csTotal" aria-live="polite" hidden></b></button>
 <form action="/salir" method="post">@csrf<button class="soft">Salir</button></form></header>
-<dialog id="alerts"><button class="close soft" onclick="this.closest('dialog').close()">Cerrar</button><h2>Próximas 48 horas</h2>
-@forelse($alerts as $a)<a class="card" href="{{$base}}?edit={{$a->id}}&day={{substr($a->slot,0,10)}}">{{$a->slot}} · Borrador<br>{{Str::limit($a->body,65)}}</a>@empty<p>Sin borradores por revisar.</p>@endforelse</dialog>
+@include('centro.avisos')

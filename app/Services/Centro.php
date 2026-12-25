@@ -108,7 +108,7 @@ class Centro
                 $audience[$network][$date] = $v;
             }
         }
-        $top = collect($rows)->whereNotNull('actions')->sortByDesc('actions')->take(5)->values()->all();
+        $top = collect($rows)->where('actions','>',0)->sortByDesc('actions')->take(5)->values()->all();
 
         return compact('from', 'to', 'net', 'campaign', 'before', 'total', 'prior', 'groups', 'days', 'rows', 'hours', 'audience', 'top');
     }

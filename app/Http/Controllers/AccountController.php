@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Services\Platform;
 
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
@@ -14,7 +15,7 @@ class AccountController extends Controller
 {
     public function submit(Request $r, string $mode)
     {
-        abort_if($mode === 'register' && ! config('studio.register'), 403);
+        abort_if($mode === 'register' && ! Platform::registration(), 403);
         abort_unless(in_array($mode, ['login', 'register', 'forgot', 'reset']), 404);
         $r->validate(['email' => 'required|email|max:254']);
         $r->merge(['email' => strtolower($r->email)]);

@@ -20,7 +20,7 @@ class ChannelAuth
         return rtrim(config('app.url'), '/').'/canales/'.$net.'/regreso';
     }
 
-    public function start(string $net, string $state,int $brand): string
+    public function start(string $net, string $state,int $brand,bool $metrics=false): string
     {
         $keys=SocialKeys::read($brand,$net);
         $google = $net === 'YouTube';

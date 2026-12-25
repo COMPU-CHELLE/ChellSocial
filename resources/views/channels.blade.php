@@ -7,6 +7,14 @@
 .cs-modal summary{cursor:pointer;font-weight:600}.cs-net{display:flex;flex-direction:column;gap:10px}.cs-net>button{align-self:flex-start;margin-top:auto}
 </style>
 <h2>Conexiones de {{$b->name}}</h2>
+@php $choice=session('facebook.choice'); @endphp
+@if($choice && $choice['brand']==$b->id && $choice['user']===auth()->id() && $choice['until']>=time() && $b->role==='Admin')
+<article class="box"><h3>Elige la página para {{$b->name}}</h3>
+<form class="row" method="post" action="/facebook/elegir">@csrf
+<select name="page" required><option value="">Seleccionar página de Facebook</option>
+@foreach($choice['options'] as $id=>$title)<option value="{{$id}}">{{$title}} · {{$id}}</option>@endforeach
+</select><button>Vincular página</button></form></article>
+@endif
 <div class="split channels">
 @foreach(['Facebook','Instagram','YouTube','TikTok'] as $net)
 @php
@@ -22,10 +30,13 @@ $hasKeys=$b->role==='Admin' && $net!=='Instagram' && filled(App\Services\SocialK
 <p>{{$connected?$display.' · '.$connected:($net==='Instagram'?'Cuenta profesional vinculada a Facebook':'Conecta una cuenta')}}</p>
 <small>{{$enabled?'Modo real habilitado':'Solo simulación'}} · {{$videoNet?'Video MP4':($net==='Instagram'?'Imagen':'Texto e imagen')}}</small>
 @if($b->role==='Admin')
-<button type="button" onclick="document.getElementById('cs-{{$net}}').showModal()">Configurar</button>
+<button type="button" onclick="document.getElementById('cs-{{$net}}').showModal()">{{ $connected?'Gestionar':'Conectar' }}</button>
 <dialog class="cs-modal" id="cs-{{$net}}" aria-labelledby="title-{{$net}}">
-<div class="row"><h2 class="grow" id="title-{{$net}}">Configurar {{$net}}</h2><button class="soft" type="button" onclick="this.closest('dialog').close()">Cerrar</button></div>
+<div class="row"><h2 class="grow" id="title-{{$net}}">Conexión de {{$net}}</h2><button class="soft" type="button" onclick="this.closest('dialog').close()">Cerrar</button></div>
 <small>{{$b->name}} · Empresa #{{$b->id}}</small>
+@if($connected)
+<p style="padding:10px;background:#e4f6f4;color:#124553;border-radius:8px">Al renovar, elige la misma cuenta <strong>{{ $connected }}</strong>. Los envíos mantienen su fecha y destino. Para cambiar de cuenta, espera a que terminen.</p>
+@endif
 @if(!$videoNet && $connected)
 <form method="post" action="{{$base}}/conexion/{{$net}}">
 @csrf
@@ -40,43 +51,26 @@ $hasKeys=$b->role==='Admin' && $net!=='Instagram' && filled(App\Services\SocialK
 <form method="post" action="{{$base}}/conexion/Instagram" autocomplete="off">@csrf
 <input type="hidden" name="mode" value="page">
 <p><b>{{$connection->name}}</b> · {{$connection->page}}</p>
-<label>Token de página alternativo (opcional)<input type="password" name="page_token" autocomplete="new-password" placeholder="Vacío para usar el de Facebook"></label>
-<p>Permisos de Instagram · instagram_basic e instagram_content_publish. La detección no comprueba la publicación.</p>
-<button>Detectar y vincular Instagram</button></form>
-@else<p>Configura Facebook primero.</p>@endif
+
+<button>{{ $connected ? 'Renovar acceso de Instagram' : 'Detectar y vincular Instagram' }}</button></form>
+@else<p>Conecta primero la página de Facebook asociada.</p>@endif
 @else
-<p>URL de retorno de {{$net}}</p>
-<code>{{$videoNet?(new App\Services\ChannelAuth)->redirectUri($net):rtrim(config('app.url'),'/').'/facebook/regreso'}}</code>
+@if(!$hasKeys)<p>Conexión pendiente de habilitación por el administrador.</p>@endif
 @if($net==='Facebook')
-<form method="post" action="{{$base}}/conexion/Facebook" autocomplete="off">@csrf
-<input type="hidden" name="mode" value="page">
-<label>ID de página<input name="page" value="{{$connection?->page}}" required pattern="[0-9]+"></label>
-<label>Token de página<input type="password" autocomplete="new-password" required name="page_token"></label>
-<button>Verificar y guardar página</button>
-<p>Para proteger los envíos pendientes, la sustitución manual de la página se bloquea mientras haya trabajos activos de Meta.</p>
-</form>
-@if($hasKeys)
-<form method="post" action="{{$base}}/facebook">@csrf<label>ID de página para iniciar con Facebook<input name="page" required pattern="[0-9]+" value="{{$connection?->page}}"></label><button>Autorizar con Facebook</button></form>
+@if($hasKeys)<form method="post" action="{{$base}}/facebook">@csrf
+<button>{{$connected?'Renovar acceso con Facebook':'Conectar con Facebook'}}</button></form>@endif
+@if($connected)
+<form method="post" action="{{$base}}/quitar-meta" onsubmit="return confirm('¿Desconectar Facebook, Instagram y la bandeja de esta empresa?')">@csrf
+<button class="soft">Desconectar Facebook e Instagram</button></form>
 @endif
+
 @elseif($hasKeys || $c)
 <form method="post" action="{{$base}}/canal/{{$net}}">@csrf
+
 @if($hasKeys)<button>{{$c?'Renovar acceso':'Conectar '.$net}}</button>@endif
 @if($c)<button name="forget" value="1" class="soft" onclick="return confirm('¿Desvincular el canal de esta empresa?')">Desvincular</button>@endif
 </form>
 @endif
-<details @if(!$hasKeys && $videoNet) open @endif>
-<summary>Credenciales de aplicación · {{$hasKeys?'configuradas':'pendientes'}}</summary>
-@if($videoNet && $c)
-<p>Para cambiar de aplicación, finaliza los envíos y desvincula el canal primero. Si solo necesitas renovar la autorización, conserva las credenciales actuales.</p>
-@endif
-<form method="post" action="{{$base}}/conexion/{{$net}}" autocomplete="off">@csrf
-<input type="hidden" name="mode" value="app">
-<label>{{ $net==='Facebook'?'App ID':($net==='TikTok'?'Client Key':'Client ID') }}<input required name="client" maxlength="255" autocomplete="off"></label>
-<label>{{ $net==='Facebook'?'App Secret':'Client Secret' }}<input type="password" required name="password" maxlength="2048" autocomplete="new-password"></label>
-@if($net==='Facebook')<label>Configuration ID de Facebook Login for Business (opcional)<input name="config_id" pattern="[0-9]+"></label>@endif
-<p>Se guardan cifradas para esta empresa. Completa ambos campos solo si necesitas configurar la aplicación.</p>
-<button>Guardar credenciales</button></form>
-</details>
 @endif
 </dialog>
 @endif

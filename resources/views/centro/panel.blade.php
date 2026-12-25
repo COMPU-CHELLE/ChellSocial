@@ -2,6 +2,7 @@
 @section('content')
 @include('centro.style')
 @php
+$d['top']=array_values(array_filter($d['top'],fn($r)=>($r['actions']??0)>0));
 $s=$d['total'];$old=$d['prior'];$fields=App\Services\Centro::FIELDS;
 $fmt=fn($v)=>is_numeric($v)?number_format($v,0,',','.'):'—';
 $params=$saved?['saved'=>$saved]:array_intersect_key($d,array_flip(['from','to','net','campaign']));
@@ -43,18 +44,17 @@ $intro=$s['count'].' publicaciones confirmadas. '.$s['samples'].' con datos de r
 <span class="{{$s[$k]>=$old[$k]?'plus':'minus'}}">{{$s[$k]>$old[$k]?'+':''}}{{$fmt($s[$k]-$old[$k])}} · antes {{$fmt($old[$k])}}</span>
 @else <small>Sin comparación</small> @endif</div>
 @endforeach</div>
+@include('centro.charts')
 <div class="box" data-live-block><h2>Rendimiento por red</h2><div class="tablewrap"><table><thead><tr><th>Red</th><th>Medidas / publicadas</th>@foreach($fields as $l)<th>{{$l}}</th>@endforeach<th>Tasa</th></tr></thead><tbody>
 @forelse($d['groups'] as $n=>$g)<tr><td><b>{{$n}}</b></td><td>{{$g['samples']}} / {{$g['count']}}</td>@foreach($fields as $k=>$l)<td>{{$fmt($g[$k])}}</td>@endforeach<td>{{isset($g['rate'])?$g['rate'].' %':'—'}}</td></tr>@empty<tr><td colspan="10">No hay publicaciones confirmadas para estos filtros.</td></tr>@endforelse
 </tbody></table></div><small>Interacciones = reacciones + comentarios. Tasa = interacciones / alcance × 100 en piezas con ambas cifras y alcance positivo. Una misma persona puede contar en varias piezas.</small></div>
 <div class="duo" data-live-block style="align-items:start">
-@foreach(['days'=>'Interacciones por fecha','hours'=>'Promedio por hora programada'] as $mode=>$label)
-<section class="box"><h2>{{$label}}</h2><div class="scroll">
-@php($metric=$mode==='days'?'actions':'avg')
-@php($max=max(1,collect($d[$mode])->max($metric)))
-@forelse($d[$mode] as $when=>$v)<div class="row"><span class="grow">{{$when}} · {{$v['n']??$v['samples']}} medidas</span><b>{{$v[$metric]??'—'}}</b></div><div class="bar"><i style="width:{{100*($v[$metric]??0)/$max}}%"></i></div>
-@empty<p>Sin mediciones para este período.</p>@endforelse</div></section>
-@endforeach
-<section class="box"><h2>Contenido destacado</h2>@forelse($d['top'] as $i=>$row)<div class="entry"><b>{{1+$i}} · {{$row['net']}} · {{$row['actions']}} interacciones</b><br>{{$row['body']}}</div>@empty<p>Faltan datos de reacciones y comentarios.</p>@endforelse</section>
+<section class="box"><h2>Interacciones por hora programada</h2>
+@php($max=max(1,collect($d['hours'])->max('avg')))
+@if(($s['actions']??0)>0)
+@foreach($d['hours'] as $when=>$v)<div class="row"><span class="grow">{{$when}} · {{$v['n']}} medidas</span><b>{{$v['avg']}} en promedio</b></div><div class="bar"><i style="width:{{100*$v['avg']/$max}}%"></i></div>@endforeach
+@else<p>Todavía no hay interacciones para comparar horarios.</p>@endif</section>
+<section class="box csHighlights"><h2>Contenido destacado</h2>@forelse($d['top'] as $i=>$row)<div class="entry"><b>{{1+$i}} · {{$row['net']}} · {{$row['actions']}} interacciones</b><br>{{$row['body']}}</div>@empty<p>Aún no hay suficientes interacciones para determinar el contenido destacado.</p>@endforelse</section>
 <section class="box"><h2>Comunidad por red</h2><p>Seguidores registrados por fecha, independientes de la campaña.</p>
 @forelse($d['audience'] as $n=>$v)<b>{{$n}} · {{$fmt(end($v))}} seguidores</b><p>{{array_key_first($v)}} → {{array_key_last($v)}} · Variación {{count($v)>1?$fmt(end($v)-reset($v)):'—'}}</p>
 @foreach($v as $date=>$f)<small>{{$date}} · {{$fmt($f)}}</small><div class="bar"><i style="width:{{100*$f/max(1,max($v))}}%"></i></div>@endforeach
@@ -63,7 +63,7 @@ $intro=$s['count'].' publicaciones confirmadas. '.$s['samples'].' con datos de r
 @if(!$saved&&$page==='analisis')
 <details class="box"><summary>Historial diario de la empresa · últimos 14 cortes</summary><p>Cada corte incluye las publicaciones de los últimos 30 días, incluido el día del corte. Se consideran todas las redes y campañas.</p>
 @forelse($history as $date=>$groups)<p>{{$date}} · {{collect($groups)->sum('count')}} publicadas · {{collect($groups)->sum('samples')?collect($groups)->sum('actions'):'—'}} interacciones</p>@empty<p>El primer corte aparecerá al ejecutarse la tarea diaria.</p>@endforelse</details>
-<section data-live-block data-csp="details.entry" class="box noprint"><h2>Medición por publicación</h2><p>Se priorizan los datos de la API. Puedes completar el alcance y las impresiones manualmente.</p>
+<section data-live-block data-csp="details.entry" class="box noprint"><h2>Medición por publicación</h2><p>Se priorizan los datos de la API. TikTok requiere un video público y permiso de lectura. Puedes completar el alcance y las impresiones manualmente.</p>
 @foreach($d['rows'] as $row)<details class="entry"><summary>{{$row['slot']}} · {{$row['net']}} · {{$row['body']}}</summary>
 <p>Última consulta con datos · {{$row['checked']??'Sin registro'}} · Interacciones {{$fmt($row['actions'])}}</p>
 @if($admin&&$write)<form class="ctrl" method="post">@csrf<input type="hidden" name="id" value="{{$row['id']}}"><label>Alcance<input type="number" min="0" name="reach" value="{{$row['reach']??''}}"></label><label>Impresiones<input type="number" min="0" name="impressions" value="{{$row['impressions']??''}}"></label><button name="action" value="extra">Guardar</button></form>@endif</details>@endforeach</section>

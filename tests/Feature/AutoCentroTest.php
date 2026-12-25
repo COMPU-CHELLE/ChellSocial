@@ -30,9 +30,10 @@ class AutoCentroTest extends TestCase
 
     public function test_linkedin(): void
     {
+        \App\Services\Platform::put('oauth.LinkedIn',['id'=>'abc','secret'=>'notreal']);
         $this->get('/empresa/1?page=redes')->assertOk()->assertSee('Autorizar LinkedIn');
         Http::fake(['*/accessToken' => Http::response(['access_token' => 'FAKE', 'expires_in' => 8000]), '*/userinfo' => Http::response(['sub' => 'profile', 'name' => 'Demo']), '*/rest/posts' => Http::response([], 201, ['x-restli-id' => 'urn:li:share:123'])]);
-        $this->post('/empresa/1/linkedin', ['client' => 'abc', 'password' => 'notreal'])->assertRedirect();
+        $this->post('/empresa/1/linkedin', [])->assertRedirect();
         $state = session('li.oauth.state');
         $this->assertNotEmpty($state);
         $this->get('/linkedin/regreso?code=mock&state='.$state)->assertRedirect();

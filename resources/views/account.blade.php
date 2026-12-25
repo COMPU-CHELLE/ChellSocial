@@ -11,7 +11,7 @@
 @if($mode!=='forgot')<label>Contraseña<input type="password" required name="password"></label>@endif
 @if(in_array($mode,['register','reset']))<label>Confirmar contraseña<input type="password" name="password_confirmation" required></label><p>Usa entre 12 y 72 caracteres.</p>@endif
 <button class="full">{{$title}}</button>
-@if($mode==='login')<p><a href="/recuperar">Olvidé mi contraseña</a></p>@if(config('studio.register'))<a href="/registro">Crear cuenta y empresa →</a>@endif
+@if($mode==='login')<p><a href="/recuperar">Olvidé mi contraseña</a></p>@if(App\Services\Platform::registration())<a href="/registro">Crear cuenta y empresa →</a>@endif
 @else<a href="/">Volver al inicio</a>@endif
 </form></div>
 @endsection

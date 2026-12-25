@@ -18,14 +18,18 @@ Route::view('/eliminacion-de-datos', 'chell.eliminacion-de-datos');
 // Acceso al sistema
 Route::middleware('guest')->group(function () {
     Route::view('/ingresar', 'account', ['mode' => 'login'])->name('login');
-    if (config('studio.register')) {
-        Route::view('/registro', 'account', ['mode' => 'register']);
-    }
+    Route::get('/registro',function(){
+        abort_unless(\App\Services\Platform::registration(),404);
+        return view('account',['mode'=>'register']);
+    });
     Route::view('/recuperar', 'account', ['mode' => 'forgot'])->name('password.request');
     Route::get('/clave/{token}', fn (string $token) => view('account', ['mode' => 'reset', 'token' => $token]))->name('password.reset');
     Route::post('/cuenta/{mode}', [Account::class, 'submit'])->middleware('throttle:6,1');
 });
 Route::middleware('auth')->group(function () {
+    Route::post('/plataforma/{action}',[\App\Http\Controllers\PlatformController::class,'save'])->middleware('throttle:30,1');
+    Route::post('/facebook/elegir',[FacebookController::class,'choose'])->middleware('throttle:15,1');
+    Route::post('/empresa/{brand}/quitar-meta',[FacebookController::class,'unlink'])->whereNumber('brand');
     Route::post('/salir', [Account::class, 'logout']);
     Route::get('/dashboard', [Planner::class, 'home'])->name('dashboard');
     Route::post('/empresa', [Planner::class, 'create']);
@@ -97,3 +101,6 @@ Route::middleware(['auth','throttle:10,1'])->group(function(){
  Route::post('/empresa/{brand}/linkedin',[\App\Services\LinkedChannel::class,'start'])->whereNumber('brand');
  Route::get('/linkedin/regreso',[\App\Services\LinkedChannel::class,'finish']);
 });
+
+Route::match(['get','post'],'/empresa/{brand}/avisos',\App\Http\Controllers\AvisosController::class)
+    ->middleware(['auth','throttle:40,1'])->whereNumber('brand');

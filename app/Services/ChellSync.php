@@ -77,7 +77,7 @@ class ChellSync
             }
         }
         $stats = config('studio.stats');
-        $posts = $box->posts()->whereNotNull('remote_id')->where('slot', '>=', $day->subDays(30)->toDateTimeString())->latest('slot')->limit(100)->get();
+        $posts = $box->posts()->where(fn($q)=>$q->whereNotNull('remote_id')->orWhere(fn($x)=>$x->where('network','TikTok')->whereNotNull('container_id')))->where('slot', '>=', $day->subDays(30)->toDateTimeString())->latest('slot')->limit(100)->get();
         $n = 0;
         if ($stats) {
             foreach ($posts as $post) {

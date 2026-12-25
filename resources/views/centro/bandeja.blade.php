@@ -21,9 +21,9 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 @if($admin)
 <a class="pill" href="{{$url}}?export=leads">Exportar oportunidades · CSV</a><details><summary>Configurar conexión de Meta</summary>
 @if($metaPage)
-<div class="row"><form method="post" action="{{$base}}/facebook">@csrf<input type="hidden" name="page" value="{{$metaPage}}"><input type="hidden" name="inbox" value="1"><button class="soft">Autorizar bandeja de Meta</button></form>
-<form method="post" action="{{$url}}">@csrf<button class="soft" name="action" value="unlink">Quitar credencial adicional</button></form></div>
-<p>Se conserva la conexión de publicación. Si usas una configuración de inicio de sesión de Meta, habilita en ella los permisos de mensajes y comentarios.</p>
+<div class="row"><form method="post" action="{{$base}}/facebook">@csrf<input type="hidden" name="page" value="{{$metaPage}}"><input type="hidden" name="inbox" value="1"><label><input type="checkbox" name="insights" value="1"> Incluir estadísticas de Meta</label><button class="soft">Autorizar bandeja de Meta</button></form>
+<form method="post" action="{{$url}}">@csrf<button class="soft" name="action" value="unlink">Desconectar bandeja</button></form></div>
+<p>Se conserva la conexión de publicación. Autoriza los mensajes y comentarios de la misma página.</p>
 @else<p>Para usar Meta primero conecta tu página desde Redes sociales.</p>@endif
 <p>Los mensajes se consultan en segundo plano y los comentarios de las publicaciones recientes se revisan por turnos. La disponibilidad depende de los permisos de cada red.</p></details>
 @endif

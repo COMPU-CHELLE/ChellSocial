@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Services\Platform;
 
 use App\Services\Artwork;
 use App\Services\BrandClock;
@@ -23,7 +24,9 @@ class PlannerController extends Controller
     public static function newBrand(int $user, string $name): int
     {
         return DB::transaction(function () use ($user, $name) {
-            $id = DB::table('brands')->insertGetId(['name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+            $days=(int)(Platform::get('access')['days']??0);
+            $trial=$days>0?['plan'=>'Prueba','paid_until'=>now()->addDays($days)->toDateString()]:[];
+            $id = DB::table('brands')->insertGetId($trial+['name' => $name, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('brand_members')->insert(['user_id' => $user, 'brand_id' => $id, 'role' => 'Admin']);
 
             return $id;
@@ -72,12 +75,9 @@ class PlannerController extends Controller
         if (! $uid || $uid == auth()->id()) {
             return back()->withErrors(['email' => 'Usa otra cuenta registrada.']);
         }
-        $key = ['brand_id' => $brand, 'user_id' => $uid];
-        if ($r->role === 'Retirar') {
-            DB::table('brand_members')->where($key)->delete();
-        } else {
-            DB::table('brand_members')->updateOrInsert($key, ['role' => $r->role]);
-        }
+        abort_if(DB::table('brand_members')->where(['brand_id'=>$brand,'user_id'=>$uid,'role'=>'Admin'])->exists(),403);
+        try { Platform::member($brand,$uid,$r->role); }
+        catch(\App\Services\Renewal $e){ return back()->withErrors(['team'=>$e->getMessage()]); }
 
         return back()->with('notice', 'Equipo actualizado.');
     }
@@ -123,7 +123,7 @@ class PlannerController extends Controller
         $managed = [];
         if ($page === 'admin') {
             abort_unless(auth()->id() === config('studio.superuser'), 403);
-            $managed = DB::table('brands')->orderBy('name')->get();
+            $managed = DB::table('brands')->orderBy('name')->orderBy('id')->paginate(10,['*'],'empresas')->withQueryString();
         }
         $channels = DB::table('channels')->where('brand_id', $brand)->get(['account', 'network', 'label', 'options'])->keyBy('network');
         $videos = ($edit || $r->has('new')) ? DB::table('brand_files')->where('brand_id', $brand)->where('video', true)->get() : [];

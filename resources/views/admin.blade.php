@@ -1,5 +1,62 @@
-<article class="box"><h2>Planes y vigencias</h2><p>Administración manual. El vencimiento o la suspensión bloquean la escritura de publicaciones y los envíos. No se realizan cobros.</p>
-@foreach($managed as $company)<form method="post" class="row network" action="/empresa/{{$company->id}}/plan">@csrf<b class="grow">#{{$company->id}} {{$company->name}}</b>
-<label>Plan<select name="plan">@foreach(['Local','Prueba','Profesional','Empresa'] as $plan)<option @selected($company->plan===$plan)>{{$plan}}</option>@endforeach</select></label>
+@php
+$settings=App\Services\Platform::get('access');
+$open=App\Services\Platform::registration();
+$plans=App\Services\Platform::PLANS;
+$members=DB::table('brand_members')->join('users','users.id','=','brand_members.user_id')->whereIn('brand_id',$managed->pluck('id'))->select('brand_id','email','role')->orderBy('email')->get()->groupBy('brand_id');
+$owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->where(['user_id'=>auth()->id(),'role'=>'Admin'])->pluck('name','brand_id');
+@endphp
+<style>
+.cs-admin{display:grid;gap:16px}.cs-admin summary{cursor:pointer;font-weight:700;padding:10px 0}.cs-admin .row{align-items:end;gap:12px;flex-wrap:wrap}.cs-admin label{min-width:120px;flex:1}.cs-admin input,.cs-admin select{width:100%;min-width:0}.cs-admin details{border-top:1px solid #8695ad38;padding:8px 0}.cs-admin small{display:block;margin:.5rem 0}.cs-admin code{overflow-wrap:anywhere}.cs-admin form{margin:12px 0}
+</style>
+<div class="cs-admin">
+<article class="box"><h2>Plataforma · {{$managed->total()}} empresas · {{DB::table('users')->count()}} usuarios</h2>
+<form method="post" class="row" action="/plataforma/access">@csrf
+<label>Registro de empresas<select name="open"><option value="0">Cerrado</option><option value="1" @selected($open)>Abierto</option></select></label>
+<label>Días de prueba para empresas nuevas<input type="number" name="days" min="0" max="365" required value="{{$settings['days']??0}}"></label><button>Guardar acceso</button></form>
+<small>Con 0 días se aplica el plan Local sin vencimiento. El registro crea una empresa con su administrador. Las empresas existentes mantienen su plan.</small>
+@if($open)<code>{{url('/registro')}}</code>@endif</article>
+<article class="box"><h2>Aplicaciones globales</h2>
+<p>Las credenciales propias de cada empresa conservan prioridad. Solo se comparten las claves de aplicación. Cada cliente autoriza su propia cuenta.</p>
+@foreach(App\Services\Platform::NETS as $net)
+@php($ready=filled(App\Services\SocialKeys::read(0,$net)['secret']??null))
+<details><summary>{{$net==='Facebook'?'Facebook e Instagram':$net}} · {{$ready?'Configurada':'Pendiente'}}</summary>
+<small>Configuración local. La aprobación y la disponibilidad se verifican en cada plataforma.</small>
+<code>{{match($net){'Facebook'=>rtrim(config('app.url'),'/').'/facebook/regreso','LinkedIn'=>App\Services\LinkedChannel::callback(),default=>(new App\Services\ChannelAuth)->redirectUri($net)} }}</code>
+@if($net!=='LinkedIn')
+<form method="post" class="row" action="/plataforma/keys" onsubmit="return confirm('¿Usar esta aplicación para las empresas sin claves propias?')">@csrf
+<input type="hidden" name="net" value="{{$net}}"><label>Copiar solo las claves de aplicación<select name="source" required><option value="">Elige una empresa propia</option>@foreach($owners as $id=>$title)<option value="{{$id}}">{{$title}}</option>@endforeach</select></label><button>Usar como global</button></form>
+@endif
+<form method="post" class="row" action="/plataforma/keys" autocomplete="off">@csrf
+<input type="hidden" name="net" value="{{$net}}">
+<label>App ID o Client ID<input name="client" required maxlength="255"></label>
+<label>Clave secreta<input name="password" type="password" autocomplete="new-password" required maxlength="2048"></label>
+@if($net==='Facebook')<label>Configuration ID opcional<input name="config_id" pattern="[0-9]+"></label>@endif
+<button>Guardar aplicación</button></form></details>
+@endforeach</article>
+<article class="box"><h2>Límites por plan</h2><p>0 indica sin límite adicional. Los límites se aplican al añadir usuarios o redes. Se conservan las conexiones anteriores.</p>
+@foreach($plans as $plan)
+@php($limits=App\Services\Platform::limits($plan))
+<form class="row" method="post" action="/plataforma/plan">@csrf
+<b style="min-width:110px">{{$plan}}</b><input type="hidden" name="plan" value="{{$plan}}">
+<label>Usuarios<input type="number" name="seats" min="0" max="9999" required value="{{$limits['seats']}}"></label>
+<label>Redes<input type="number" name="channels" min="0" max="5" required value="{{$limits['channels']}}"></label>
+<button>Guardar límites</button></form>
+@endforeach</article>
+<article class="box"><h2>Empresas y suscripciones</h2><p>Control manual de vigencias y suspensión. Sin cobros automáticos.</p>
+@foreach($managed as $company)
+@php($team=$members->get($company->id,collect()))
+@php($nets=App\Services\Platform::networks($company->id))
+<details><summary>#{{$company->id}} · {{$company->name}} · {{$company->plan}} · {{$company->suspended?'Suspendida':(($company->paid_until && $company->paid_until<now(App\Services\BrandClock::zone($company->id))->toDateString())?'Vencida':'Activa')}}</summary>
+<p>{{$team->count()}} usuarios · {{implode(', ',$nets)?:'Sin redes conectadas'}}</p>
+<form method="post" class="row" action="/empresa/{{$company->id}}/plan">@csrf
+<label>Plan<select name="plan">@foreach($plans as $plan)<option @selected($company->plan===$plan)>{{$plan}}</option>@endforeach</select></label>
 <label>Vigencia opcional<input name="paid_until" type="date" value="{{$company->paid_until}}"></label>
-<label>Estado<select name="suspended"><option value="0">Activa</option><option value="1" @selected($company->suspended)>Suspendida</option></select></label><button>Guardar</button></form>@endforeach</article>
+<label>Estado<select name="suspended"><option value="0">Activa</option><option value="1" @selected($company->suspended)>Suspendida</option></select></label><button>Guardar suscripción</button></form>
+@foreach($team as $u)<small>{{$u->email}} · {{$u->role}}</small>@endforeach
+<form method="post" class="row" action="/plataforma/member">@csrf<input type="hidden" name="brand" value="{{$company->id}}">
+<label>Correo de usuario registrado<input type="email" name="email" required></label>
+<label>Acceso<select name="role">@foreach(['Lectura','Editor','Admin','Retirar'] as $role)<option>{{$role}}</option>@endforeach</select></label><button>Actualizar equipo</button></form>
+</details>
+@endforeach
+<div class="row">@if($managed->previousPageUrl())<a href="{{$managed->previousPageUrl()}}">Anterior</a>@endif Página {{$managed->currentPage()}} de {{$managed->lastPage()}} @if($managed->nextPageUrl())<a href="{{$managed->nextPageUrl()}}">Siguiente</a>@endif</div>
+</article></div>

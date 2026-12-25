@@ -12,6 +12,7 @@ final class SocialKeys
         if ($v !== null) {
             return json_decode(Crypt::decryptString($v), true, flags: JSON_THROW_ON_ERROR);
         }
+        if(in_array($net,Platform::NETS,true) && ($global=Platform::get('oauth.'.$net))) return $global;
         $base = match ($net) {
             'YouTube'=>'studio.google', 'TikTok'=>'studio.tiktok', 'Facebook'=>'chell.meta', default=>null
         };
