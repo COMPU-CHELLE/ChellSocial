@@ -302,3 +302,5 @@ Schedule::call(function(){
     try{(new \App\Services\Pro($id))->monthly();}catch(\Throwable $e){report($e);}
  }
 })->name('chell-resumen-mensual')->hourlyAt(24)->withoutOverlapping(60);
+
+Schedule::call(fn()=>\App\Services\PanelRelease::run())->name('chell:actualizacion')->everyMinute()->withoutOverlapping(12);

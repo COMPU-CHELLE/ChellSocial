@@ -70,8 +70,13 @@ class ChellSync
             }
             if($net==='YouTube' && str_starts_with($key,'comments:')){
                 $id=substr($key,9);
-                $box->put('ytCheck',$id,['ok'=>$ok,'date'=>time(),'detail'=>$detail,'post'=>$id]);
+                $disabled=isset($reason) && $reason==='commentsDisabled';
+                $box->put('ytCheck',$id,['disabled'=>$disabled,'ok'=>$ok,'date'=>time(),'detail'=>$detail,'post'=>$id]);
                 $box->query('ytCheck')->where('updated_at','<',now()->subDays(30))->delete();
+            }
+            if(!empty($disabled)){
+                Cache::put($prefix.$key,true,21600);
+                return true;
             }
             if($net)$box->syncMark($net,explode(':',$key)[0]==='post'?'Métricas':(str_starts_with($key,'comments:')?'Comentarios':'Seguidores'),$ok,$detail);
             if (! $ok) {

@@ -50,6 +50,7 @@ Route::middleware('auth')->group(function () {
         Route::match(['get', 'post'], '/file/{id}', [Planner::class, 'file'])->whereNumber('id');
         Route::post('/equipo', [Planner::class, 'team']);
         Route::post('/guardar/{id?}', [Planner::class, 'save'])->whereNumber('id');
+        Route::post('/papelera/{code}',[Planner::class,'trash'])->whereUuid('code');
         Route::post('/retirar/{id}', [Planner::class, 'remove'])->whereNumber('id');
         Route::get('/imagen/{id}', [Planner::class, 'image'])->whereNumber('id');
     });

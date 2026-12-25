@@ -182,10 +182,10 @@ class CentroController extends Controller
                 }
 
                 return redirect($url.'?thread='.$key)->with('notice', match ($action) {
-                    'note' => 'Nota interna guardada.','external' => 'Respuesta externa registrada.','reply' => 'Meta confirmó el envío.'
+                    'note' => 'Nota interna guardada.','external' => 'Respuesta externa registrada.','reply' => $thread['net']==='YouTube'?'YouTube confirmó el envío.':'Meta confirmó el envío.'
                 });
             }
-            $r->validate(['period'=>'nullable|in:today,week,month,custom,all','since'=>'nullable|date_format:Y-m-d','until'=>'nullable|date_format:Y-m-d']);
+            $r->validate(['kind'=>'nullable|in:Mensaje,Comentario,Registro','period'=>'nullable|in:today,week,month,custom,all','since'=>'nullable|date_format:Y-m-d','until'=>'nullable|date_format:Y-m-d']);
             $period=$r->input('period')?:'all';
             $since=match($period){
                 'today'=>$day,'week'=>$day->subDays(6),'month'=>$day->subDays(29),
@@ -197,8 +197,15 @@ class CentroController extends Controller
             $sinceStamp=$since->timestamp;$untilStamp=$until->addDay()->timestamp;
             $vars+=compact('period','sinceLabel','untilLabel','sinceStamp','untilStamp');
             $threads=$threads->filter(fn($t)=>$t['items']->contains(fn($m)=>($m['mode']??'')!=='note'&&$m['time']>=$sinceStamp&&$m['time']<$untilStamp));
-            $threads = $threads->filter(fn ($t) => (! $r->filled('q') || Str::contains($t['name'].' '.$t['body'].' '.($t['meta']['tag'] ?? ''), $r->input('q'), true)) && (! $r->filled('state') || $t['state'] === $r->input('state')) && (! $r->filled('channel') || $t['net'] === $r->input('channel')) && (! $r->filled('owner') || ($t['meta']['owner'] ?? 0) == $r->input('owner')));
-            $thread ??= $threads->first();
+            if($r->filled('kind'))$threads=$threads->where('type',$r->input('kind'));
+            $threads = $threads->filter(fn ($t) => (! $r->filled('q') || Str::contains($t['name'].' '.$t['items']->pluck('body')->implode(' ').' '.($t['meta']['tag'] ?? ''), $r->input('q'), true)) && (! $r->filled('state') || $t['state'] === $r->input('state')) && (! $r->filled('channel') || $t['net'] === $r->input('channel')) && (! $r->filled('owner') || ($t['meta']['owner'] ?? 0) == $r->input('owner')));
+            $thread=$threads->get($r->input('thread',''))??$threads->first();
+            $vars['original']=$thread?$c->original($thread):null;
+            $vars['ytReady']=false;
+            if($admin && $vars['original'] && $thread['net']==='YouTube'){
+                $ch=\App\Services\VideoService::channel($brand,'YouTube');
+                $vars['ytReady']=$ch && $ch->account===$thread['account'] && (json_decode($ch->options??'{}',true)['comments_scope']??false)===true && \App\Services\VideoService::enabled('YouTube');
+            }
             $templates = $c->rows('template');
             $published = $c->posts()->whereNotNull('remote_id')->latest('slot')->limit(150)->get();
 

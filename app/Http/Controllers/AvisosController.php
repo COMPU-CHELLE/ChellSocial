@@ -59,7 +59,7 @@ final class AvisosController extends Controller
         $posts = DB::table('social_posts')->where('brand_id', $brand);
         $drafts = (clone $posts)->whereNull('delivery')->where('state', 'Borrador')->whereBetween('slot', [$now, $now->copy()->addHours(48)])->orderBy('slot')->get(['id', 'slot', 'network']);
         $issues = (clone $posts)->whereIn('delivery', ['Revisar', 'Fallida'])->latest('updated_at')->get(['id', 'slot', 'network']);
-        $links = fn ($rows) => $rows->take(12)->map(fn ($p) => ['network' => $p->network, 'when' => substr($p->slot, 0, 16), 'url' => $base.'?day='.substr($p->slot, 0, 10).'&edit='.$p->id])->values();
+        $links = fn ($rows) => $rows->take(12)->map(fn ($p) => ['network' => $p->network, 'type'=>'Publicación #'.$p->id, 'when' => substr($p->slot, 0, 16), 'url' => $base.'?day='.substr($p->slot, 0, 10).'&edit='.$p->id])->values();
 
         $reminders=[];
         if($canRead){

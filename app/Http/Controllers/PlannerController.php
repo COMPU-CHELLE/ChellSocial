@@ -108,7 +108,8 @@ class PlannerController extends Controller
         $details = json_decode($b->details ?? '{}', true);
         $hours = $details['hours'] ?? ['08:00', '11:00', '14:00'];
         $ai = $this->aiEnabled($details['writer'] ?? 'OpenAI');
-        $files = in_array($page, ['archivos', 'marca']) ? DB::table('brand_files')->where('brand_id', $brand)->latest('id')->get() : [];
+        $r->validate(['mediaQ'=>'nullable|string|max:90','mediaKind'=>'nullable|in:image,video']);
+        $files = in_array($page, ['archivos', 'marca']) ? DB::table('brand_files')->where('brand_id', $brand)->latest('id')->when($page==='archivos',fn($q)=>$q->when($r->filled('mediaQ'),fn($q)=>$q->where('name','like','%'.$r->mediaQ.'%'))->when($r->filled('mediaKind'),fn($q)=>$q->where('video',$r->mediaKind==='video')))->get() : [];
         $images = $page === 'archivos' ? $this->posts($brand)->whereNotNull('image')->latest('slot')->get() : [];
         $alerts = $this->posts($brand)->where('state', 'Borrador')->whereBetween('slot', [$today, $today->addHours(48)])->orderBy('slot')->get();
         $edit = $r->edit ? $this->posts($brand)->find($r->edit) : null;
@@ -123,7 +124,8 @@ class PlannerController extends Controller
         $managed = [];
         if ($page === 'admin') {
             abort_unless(auth()->id() === config('studio.superuser'), 403);
-            $managed = DB::table('brands')->orderBy('name')->orderBy('id')->paginate(10,['*'],'empresas')->withQueryString();
+            $r->validate(['empresaQ'=>'nullable|string|max:80','tier'=>['nullable',Rule::in(Platform::PLANS)],'situation'=>'nullable|in:paused,soon']);
+            $managed = DB::table('brands')->when($r->filled('empresaQ'),fn($q)=>$q->where('name','like','%'.$r->input('empresaQ').'%'))->when($r->filled('tier'),fn($q)=>$q->where('plan',$r->tier))->when($r->situation==='paused',fn($q)=>$q->where('suspended',true))->when($r->situation==='soon',fn($q)=>$q->where('suspended',false)->whereBetween('paid_until',[$today->toDateString(),$today->addDays(7)->toDateString()]))->orderBy('name')->orderBy('id')->paginate(10,['*'],'empresas')->withQueryString();
         }
         $channels = DB::table('channels')->where('brand_id', $brand)->get(['account', 'network', 'label', 'options'])->keyBy('network');
         $videos = ($edit || $r->has('new')) ? DB::table('brand_files')->where('brand_id', $brand)->where('video', true)->get() : [];
@@ -188,14 +190,48 @@ class PlannerController extends Controller
     public function remove(int $brand, int $id)
     {
         $this->access($brand, true);
-        $post = $this->posts($brand)->find($id);
-        abort_unless($post, 404);
-        abort_unless($this->posts($brand)->where('id', $id)->whereNull('delivery')->delete(), 409);
-        if ($post->image) {
-            Storage::disk('local')->delete($post->image);
-        }
+        DB::transaction(function()use($brand,$id){
+            $post=$this->posts($brand)->lockForUpdate()->find($id);
+            abort_unless($post,404);
+            abort_if($post->delivery!==null||$post->remote_id||$post->container_id,409);
+            $c=new \App\Services\Pro($brand);
+            $c->put('trash',(string)Str::uuid(),['at'=>time(),'by'=>auth()->user()->name,'post'=>array_intersect_key((array)$post,array_flip(['network','body','slot','image','video_id','headline']))]);
+            $this->posts($brand)->where('id',$id)->delete();
+            $c->logEvent('activity',auth()->user()->name." · Papelera · #$id");
+        });
+        return redirect()->route('brand',[$brand,'page'=>'agenda'])->with('notice','Publicación movida a la papelera.');
+    }
 
-        return redirect()->route('brand', [$brand, 'day' => substr($post->slot, 0, 10)])->with('notice', 'Publicación eliminada del calendario local.');
+    public function trash(Request $r,int $brand,string $code)
+    {
+        $b=$this->access($brand,true);
+        $v=$r->validate(['op'=>'required|in:restore,purge','slot'=>'required_if:op,restore|nullable|date_format:Y-m-d\TH:i']);
+        return DB::transaction(function()use($b,$brand,$code,$v){
+            \App\Services\Renewal::lock($brand);
+            $c=new \App\Services\Pro($brand);
+            $q=$c->query('trash')->where('code',$code);
+            $row=$q->lockForUpdate()->first();
+            abort_unless($row,404);
+            $data=$c->read($row)['post'];
+            if($v['op']==='purge'){
+                abort_unless($b->role==='Admin',403);
+                $q->delete();
+                $path=$data['image']??null;
+                if($path && str_starts_with($path,"brands/$brand/") && !$this->posts($brand)->where('image',$path)->exists() && !$c->rows('trash')->contains(fn($x)=>($x['post']['image']??null)===$path) && !DB::table('brand_files')->where('path',$path)->exists()){
+                    DB::afterCommit(fn()=>Storage::disk('local')->delete($path));
+                }
+                $c->logEvent('activity',auth()->user()->name.' · Eliminación definitiva · '.$data['network']);
+                return back()->with('notice','Publicación eliminada de la papelera.');
+            }
+            $slot=str_replace('T',' ',$v['slot']).':00';
+            if($this->posts($brand)->where('slot',$slot)->where('network',$data['network'])->exists())return back()->withErrors(['slot'=>'Horario ocupado. Elige otra fecha en la papelera.']);
+            if(!empty($data['video_id'])&&!DB::table('brand_files')->where('brand_id',$brand)->where('id',$data['video_id'])->exists())return back()->withErrors(['video'=>'Video de origen no disponible.']);
+            $data['slot']=$slot;
+            $new=DB::table('social_posts')->insertGetId($data+['brand_id'=>$brand,'state'=>'Borrador','created_at'=>now(),'updated_at'=>now()]);
+            $q->delete();
+            $c->logEvent('activity',auth()->user()->name." · Borrador restaurado #$new");
+            return redirect()->route('brand',[$brand,'page'=>'agenda','day'=>substr($slot,0,10),'edit'=>$new])->with('notice','Borrador restaurado. Revisa el contenido antes de autorizarlo.');
+        });
     }
 
     public function image(int $brand, int $id)
@@ -212,6 +248,7 @@ class PlannerController extends Controller
         $b = $this->access($brand);
         abort_unless($b->role === 'Admin', 403);
         $v = $r->validate(['timezone' => ['sometimes', Rule::in(timezone_identifiers_list())], 'writer' => 'sometimes|in:OpenAI,Claude', 'mark' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048|dimensions:max_width=3000,max_height=3000', 'name' => 'required|string|max:90', 'logo' => ['nullable', 'integer', Rule::exists('brand_files', 'id')->where(fn ($q) => $q->where('brand_id', $brand)->where('video', false))], 'services' => 'nullable|string|max:1600', 'contact' => 'nullable|string|max:160', 'color' => 'required|regex:/^#[0-9a-fA-F]{6}$/', 'links' => 'sometimes|array', 'links.*' => 'nullable|url:https|max:300', 'hours' => 'required|array|min:1|max:6', 'hours.*' => 'nullable|date_format:H:i']);
+        $v+=$r->validate(['slogan'=>'nullable|string|max:90','secondary'=>'nullable|regex:/^#[a-fA-F0-9]{6}$/D']);
         $v['hours'] = array_values(array_unique(array_filter($v['hours'])));
         if (! $v['hours']) {
             return back()->withErrors(['hours' => 'Indica al menos una hora.']);
@@ -301,8 +338,8 @@ class PlannerController extends Controller
             if ((int) ($info['logo'] ?? 0) === $id) {
                 return back()->withErrors(['file' => 'Cambia el logotipo de la empresa antes de eliminar esta imagen.']);
             }
-            if ($this->posts($brand)->where('video_id', $id)->exists()) {
-                return back()->withErrors(['file' => 'Video en uso. Desvincúlalo antes de eliminarlo.']);
+            if ($this->posts($brand)->where('video_id', $id)->exists() || (new \App\Services\Pro($brand))->rows('trash')->contains(fn($x)=>(int)($x['post']['video_id']??0)===$id)) {
+                return back()->withErrors(['file' => 'Video en uso. Revisa el calendario y la papelera.']);
             }
             DB::table('brand_files')->where('brand_id', $brand)->where('id', $id)->delete();
             Storage::disk('local')->delete($file->path);
@@ -441,7 +478,13 @@ class PlannerController extends Controller
     {
         abort_unless(auth()->id() === config('studio.superuser'), 403);
         $v = $r->validate(['plan' => 'required|in:Local,Prueba,Profesional,Empresa', 'paid_until' => 'nullable|date_format:Y-m-d', 'suspended' => 'required|boolean']);
+        if($v['plan']==='Prueba'&&empty($v['paid_until'])){
+            $days=(int)(Platform::get('access')['days']??0);
+            if(!$days)return back()->withErrors(['plan'=>'Define una fecha de fin o configura los días de prueba.']);
+            $v['paid_until']=now(BrandClock::zone($brand))->addDays($days)->toDateString();
+        }
         DB::table('brands')->where('id', $brand)->update($v + ['updated_at' => now()]);
+        (new \App\Services\Pro($brand))->logEvent('activity',auth()->user()->name.' · Plan '.$v['plan'].' · '.($v['suspended']?'Suspendida':'Activa').' · '.($v['paid_until']??'Sin vencimiento'));
 
         return back()->with('notice', 'Estado administrativo guardado.');
     }

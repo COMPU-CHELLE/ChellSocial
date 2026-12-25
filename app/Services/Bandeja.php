@@ -28,7 +28,7 @@ class Bandeja extends Centro
         return (new MetaPublisher)->client($token)->timeout(5)->connectTimeout(3);
     }
 
-    public function ingest($net, $type, $target, $contact, $name, $body, $at, $id, $account, $url = null,$photos=[])
+    public function ingest($net, $type, $target, $contact, $name, $body, $at, $id, $account, $url = null,$photos=[],$sourcePost=null)
     {
         if (($body === null || $body === '') || ! $id || ! $target || ! $at) {
             return 0;
@@ -37,6 +37,10 @@ class Bandeja extends Centro
         $thread = hash('sha256', "$net|$account|$type|$target");
         $key = hash('sha256', "$thread|$id");
 
+        if($sourcePost && $type==='Comentario'){
+            $link=hash('sha256',$thread);
+            if(!$this->query('origin')->where('code',$link)->exists())$this->put('origin',$link,['post'=>$sourcePost],true);
+        }
         return $this->put('message', $key, compact('thread', 'net', 'type', 'target', 'contact', 'name', 'body', 'time', 'account', 'url','photos'), true);
     }
 
@@ -146,7 +150,7 @@ class Bandeja extends Centro
                     if (($s['authorChannelId']['value'] ?? null) === $account) {
                         continue;
                     }
-                    $count += $this->ingest($net, $type, $m['id'], null, $s['authorDisplayName'], $s['textDisplay'], $s['publishedAt'], $m['id'], $account, 'https://www.youtube.com/watch?v='.rawurlencode($id).'&lc='.rawurlencode($m['id']));
+                    $count += $this->ingest($net, $type, $m['id'], null, $s['authorDisplayName'], $s['textDisplay'], $s['publishedAt'], $m['id'], $account, 'https://www.youtube.com/watch?v='.rawurlencode($id).'&lc='.rawurlencode($m['id']),[],$postId);
                 }
             } else {
                 if (! $page || MetaPublisher::target($post, $page) !== $account || ! preg_match('/^[0-9_]+$/D', $id)) {
@@ -157,7 +161,7 @@ class Bandeja extends Centro
                     if (($m['from']['id'] ?? null) === $account) {
                         continue;
                     }
-                    $count += $this->ingest($net, $type, $m['id'], null, $m['username'] ?? $m['from']['name'] ?? 'Usuario', $m['text'] ?? $m['message'] ?? null, $m['timestamp'] ?? $m['created_time'] ?? null, $m['id'], $account);
+                    $count += $this->ingest($net, $type, $m['id'], null, $m['username'] ?? $m['from']['name'] ?? 'Usuario', $m['text'] ?? $m['message'] ?? null, $m['timestamp'] ?? $m['created_time'] ?? null, $m['id'], $account,null,[],$postId);
                 }
             }
         }
@@ -186,9 +190,29 @@ class Bandeja extends Centro
         })->filter()->sortByDesc('time');
     }
 
+    public function original(array $t)
+    {
+        if(($t['type']??'')!=='Comentario'||empty($t['account']))return null;
+        $posts=$this->posts()->where('network',$t['net'])->where('destination',$t['account']);
+        $link=$this->query('origin')->where('code',hash('sha256',$t['thread']))->first();
+        if($link)return $posts->find($this->read($link)['post']);
+        if($t['net']==='YouTube' && preg_match('~^https://www[.]youtube[.]com/watch[?]v=([a-zA-Z0-9_-]+)&lc=([^&]+)$~D',$t['url']??'',$m) && rawurldecode($m[2])===$t['target']){
+            return $posts->where('remote_id',$m[1])->first();
+        }
+        return null;
+    }
+
     public function send(array $t, string $body, ?string $photo=null)
     {
         $net = $t['net'];
+        if($net==='YouTube'){
+            if(!VideoService::enabled($net)||$photo!==null||trim($body)===''||!preg_match('/^[a-zA-Z0-9_-]{1,255}$/D',$t['target']??'')||!$this->original($t))return false;
+            $ch=VideoService::channel($this->brand,$net);
+            if(!$ch||$ch->account!==$t['account']||(json_decode($ch->options??'{}',true)['comments_scope']??false)!==true)return false;
+            $res=Http::withToken(ChannelAuth::token($ch))->withoutRedirecting()->timeout(12)
+                ->post('https://youtube.googleapis.com/youtube/v3/comments?part=snippet',['snippet'=>['parentId'=>$t['target'],'textOriginal'=>$body]]);
+            return $res->successful() && filled($res->json('id'));
+        }
         $page = $this->meta();
         $ig = $net === 'Instagram';
         $target = $t['target'];

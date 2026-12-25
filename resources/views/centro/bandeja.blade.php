@@ -31,6 +31,7 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 <form class="ctrl"><label>Período<select name="period" onchange="this.form.querySelectorAll('.customDate').forEach(x=>x.hidden=this.value!=='custom')">@foreach(['all'=>'Todo el historial','today'=>'Hoy','week'=>'Últimos 7 días','month'=>'Últimos 30 días','custom'=>'Personalizado'] as $key=>$text)<option value="{{$key}}" @selected($period===$key)>{{$text}}</option>@endforeach</select></label>
 <label class="customDate" @if($period!=='custom') hidden @endif>Desde<input type="date" name="since" value="{{$period==='custom'?$sinceLabel:$today}}"></label>
 <label class="customDate" @if($period!=='custom') hidden @endif>Hasta<input type="date" name="until" value="{{$untilLabel}}"></label>
+<label>Tipo<select name="kind"><option value="">Todos</option>@foreach(['Mensaje','Comentario','Registro'] as $kind)<option @selected(request('kind')===$kind)>{{$kind}}</option>@endforeach</select></label>
 <label>Buscar<input name="q" placeholder="Nombre, texto o etiqueta" value="{{request('q')}}"></label>
 <label>Canal<select name="channel"><option value="">Todos</option>@foreach($channels as $n)<option @selected(request('channel')===$n)>{{$n}}</option>@endforeach</select></label>
 <label>Estado<select name="state"><option value="">Todos</option>@foreach(['Nuevo','Pendiente','En curso','Resuelto'] as $v)<option @selected(request('state')===$v)>{{$v}}</option>@endforeach</select></label>
@@ -43,7 +44,7 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 $recent=$t['items']->reject(fn($m)=>($m['mode']??'')==='note')->last()??$t;
 $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 @endphp
-<a class="csLine {{$thread['thread']===$k?'chosen':''}}" href="{{$url}}?{{http_build_query(['thread'=>$k]+request()->only(['channel','state','q','owner','period','since','until']))}}" title="{{$t['net']}} · {{$t['state']}} · {{$team[$t['meta']['owner']??0]??'Sin asignar'}}">
+<a class="csLine {{$thread['thread']===$k?'chosen':''}}" href="{{$url}}?{{http_build_query(['thread'=>$k]+request()->only(['channel','kind','state','q','owner','period','since','until']))}}" title="{{$t['net']}} · {{$t['state']}} · {{$team[$t['meta']['owner']??0]??'Sin asignar'}}">
 <span class="csLeft">
 <span class="csIcon" role="img" aria-label="{{$t['net']}}">
 @if($t['net']==='Instagram')
@@ -58,7 +59,7 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <time title="{{$stamp->format('d/m/Y H:i')}}">{{$stamp->format('d/m')}}</time>
 </span>
 <span class="csCopy"><span class="csName"><strong>{{$t['name']}}</strong>@if(($lastRead[$k]??0)<$t['time']&&$t['state']==='Nuevo')<i aria-label="Sin leer" title="Sin leer"></i>@endif<time>{{$stamp->format('H:i')}}</time></span>
-<span class="csExcerpt">{{isset($recent['agent'])?'Equipo · ':''}}{{Str::limit(Str::squish($recent['body']),100)}}</span></span>
+<span class="csExcerpt"><b>{{$t['type']}} · </b>{{isset($recent['agent'])?'Equipo · ':''}}{{Str::limit(Str::squish($recent['body']),100)}}</span></span>
 </a>
 @empty<p style="padding:16px">No hay conversaciones con estos filtros.</p>@endforelse
 </section>
@@ -70,6 +71,12 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <img alt="" width="42" height="42" style="border-radius:50%;object-fit:cover" referrerpolicy="no-referrer" src="{{$base}}/avatar/{{$thread['thread']}}" onerror="this.hidden=true">
 @endif
 <h2>{{$thread['name']}} · {{$thread['net']}}</h2>
+@if($original)
+<details class="box"><summary>Publicación original #{{$original->id}} · {{$original->slot}}</summary><b>{{$original->headline}}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{Str::limit($original->body,600)}}</p></details>
+@endif
+@if($admin && $thread['net']==='YouTube' && $thread['type']==='Comentario' && !$ytReady)
+<small>Respuesta pública no disponible. Verifica la publicación original, el canal, el permiso de comentarios y el modo real de YouTube.</small>
+@endif
 <p id="csThreadState">{{$thread['type']}} · {{$thread['state']}} {{!empty($meta['lead'])?'· Oportunidad comercial':''}}</p>
 <form class="ctrl" method="post" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}">
 <label>Asignar<select name="owner"><option value="">Sin asignar</option>@foreach($team as $id=>$name)<option value="{{$id}}" @selected(($meta['owner']??null)==$id)>{{$name}}</option>@endforeach</select></label>
@@ -93,11 +100,11 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <button name="action" value="reply">Enviar imagen</button></form></details>@endif
 <form method="post" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}"><label>Texto<textarea id="response" name="body" rows="4" required maxlength="1000">{{session('draft')}}</textarea></label>
 <div class="row"><button name="action" value="note">Guardar nota interna</button><button class="soft" name="action" value="external">Registrar respuesta ya enviada fuera</button><button name="action" class="soft" value="template">Guardar como plantilla del equipo</button></div>
-@if($admin&&$thread['account']&&in_array($thread['net'],['Facebook','Instagram']))
+@if($admin&&$thread['account']&&($ytReady||in_array($thread['net'],['Facebook','Instagram'])))
 @if($thread['type']==='Mensaje'&&time()-$thread['time']>=86400)<p>Plazo de 24 horas agotado. Consulta el canal original.</p>
 @else
 <p><label><input type="checkbox" name="confirm" value="1"> Confirmo el envío real a {{$thread['name']}} como {{$thread['type']==='Mensaje'?'mensaje privado':'comentario público'}}.</label></p>
-<button name="action" value="reply" onclick="return confirm('¿Enviar este texto a Meta ahora?')">Enviar por {{$thread['net']}}</button>
+<button name="action" value="reply" onclick="return confirm('¿Enviar este texto a {{$ytReady?'YouTube como respuesta pública':'Meta'}} ahora?')">Enviar por {{$thread['net']}}</button>
 @endif
 @endif</form>
 @if($ai)<form method="post">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}"><button class="soft" name="action" value="suggest" onclick="return confirm('¿Compartir el último mensaje entrante con el proveedor de IA para redactar un borrador?')">Sugerir respuesta con IA</button></form>@endif

@@ -29,13 +29,16 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <select aria-label="{{$title}}" name="{{$k}}" onchange="this.form.requestSubmit()"><option value="">{{$title}}</option>@foreach($options as $n)<option @selected(request($k)===$n)>{{$n}}</option>@endforeach</select>
 @endforeach<button class="soft">Buscar</button><a href="{{$link(['q'=>null,'network'=>null,'state'=>null])}}">Limpiar</a></form>
 @include('pro.calendar')
+@include('pro.organizer')
 <div class="gridcal {{$view}}">
 @if($view==='mes')@for($j=1;$j<$start->dayOfWeekIso;$j++)<div class="blank"></div>@endfor @endif
 @foreach($dates as $date)
 @php($ds=$date->toDateString())
 <section data-drop="{{$ds}}" class="column {{$ds===$today->toDateString()?'today':''}}">
 <div class="row"><a href="{{$link(['view'=>'dia','day'=>$ds])}}">{{$date->locale('es')->isoFormat('ddd D')}}</a>@if($showCreate)<a class="plus" href="{{$link(['day'=>$ds,'new'=>1])}}">＋</a>@endif</div>
-@forelse($groups->get($ds,[]) as $post)
+@php($daily=collect($groups->get($ds,[])))
+<div class="day23">@foreach($daily->countBy('network') as $net23=>$amount23)<a href="{{$link(['network'=>$net23,'view'=>'dia','day'=>$ds])}}">{{$net23}} · {{$amount23}}</a>@endforeach</div>
+@forelse($daily as $post)
 <a @if(!$post->delivery&&!$post->remote_id&&$write) data-movable="{{$post->id}}" data-original="{{$post->slot}}" @endif style="border-left:4px solid {{['Facebook'=>'#1877f2','Instagram'=>'#db427c','YouTube'=>'#df3434','TikTok'=>'#0c9996','LinkedIn'=>'#0967a1'][$post->network]??'#8791aa'}}" class="card post"  href="{{$link(['day'=>$ds,'edit'=>$post->id])}}" title="{{$post->network}} · {{$post->state}}">
 <div class="row"><b class="net {{$post->network}}">{{$labels[$post->network]}}</b><b>{{substr($post->slot,11,5)}}</b></div>
 @if($view!=='mes'&&$post->image)<img loading="lazy" src="{{$base}}/imagen/{{$post->id}}" alt="Vista previa">@endif
@@ -94,7 +97,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 </fieldset></form>
 @include('pro.preview')
 @if($edit&&in_array($edit->network,['Instagram','Facebook','TikTok','YouTube','LinkedIn'])) @include('delivery') @endif
-@if($edit&&$write&&!$edit->delivery)<form method="post" action="{{$base}}/retirar/{{$edit->id}}" onsubmit="return confirm('¿Eliminar esta publicación local y su imagen?')">@csrf<button class="soft">Eliminar publicación</button></form>@endif
+@if($edit&&$write&&!$edit->delivery)<form method="post" action="{{$base}}/retirar/{{$edit->id}}" onsubmit="return confirm('¿Mover a la papelera? Se recuperará como borrador.')">@csrf<button class="soft">Mover a la papelera</button></form>@endif
 </dialog><script>const editor=document.querySelector('#editor');editor.showModal();
 </script>
 @endif

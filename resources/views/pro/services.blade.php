@@ -17,6 +17,11 @@ $smtp=App\Services\Platform::get('services.smtp');
 <small>Usa un remitente autorizado. La comprobación inicia sesión sin enviar mensajes. Los informes mensuales se activan por empresa en Salud del sistema.</small>
 <div class="row"><button class="soft" name="operation" value="check">Comprobar sin guardar</button><button name="operation" value="save">Comprobar y guardar SMTP</button></div>
 </form>
+@if(config('mail.default')==='smtp')
+<form method="post" action="/plataforma/testmail">@csrf
+<label><input type="checkbox" name="confirm" value="1" required> Enviar una prueba real a {{auth()->user()->email}} con la configuración guardada</label>
+<button>Enviar correo de prueba</button></form>
+@endif
 @if($smtp)
 <form action="/plataforma/services" method="post" onsubmit="return confirm('¿Quitar la configuración SMTP del panel y usar la del servidor?')">@csrf<input type="hidden" name="service" value="smtp"><button class="soft" name="operation" value="reset">Volver al correo del servidor</button></form>
 @endif

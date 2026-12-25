@@ -9,9 +9,10 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 .cs-admin{display:grid;gap:16px}.cs-admin summary{cursor:pointer;font-weight:700;padding:10px 0}.cs-admin .row{align-items:end;gap:12px;flex-wrap:wrap}.cs-admin label{min-width:120px;flex:1}.cs-admin input,.cs-admin select{width:100%;min-width:0}.cs-admin details{border-top:1px solid #8695ad38;padding:8px 0}.cs-admin small{display:block;margin:.5rem 0}.cs-admin code{overflow-wrap:anywhere}.cs-admin form{margin:12px 0}
 </style>
 <div class="cs-admin">
-<article class="box"><h2>Configuración general · ChellSocial 2.1</h2>
+@include("pro.release")
+<article class="box"><h2>Configuración general · ChellSocial 2.3</h2>
 <p><a href="#correo21">Correo e IA</a> · <a href="#global21">Aplicaciones</a> · <a href="{{$base}}?page=marca">Marca</a> · <a href="{{$base}}/pro/salud">Salud</a> · <a href="{{$base}}?page=perfil">Mi perfil</a></p>
-<details><summary>Historial de versiones</summary><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
+<details><summary>Historial de versiones</summary><p>2.3 · Rendimiento por red, papelera, planes, multimedia y actualizaciones.</p><p>2.2 · Respuestas públicas de YouTube, filtros, prueba SMTP y registro de permisos.</p><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
 <article class="box"><h2>Plataforma · {{$managed->total()}} empresas · {{DB::table('users')->count()}} usuarios</h2>
 <form method="post" class="row" action="/plataforma/access">@csrf
 <label>Registro de empresas<select name="open"><option value="0">Cerrado</option><option value="1" @selected($open)>Abierto</option></select></label>
@@ -43,22 +44,32 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 @php($limits=App\Services\Platform::limits($plan))
 <form class="row" method="post" action="/plataforma/plan">@csrf
 <b style="min-width:110px">{{$plan}}</b><input type="hidden" name="plan" value="{{$plan}}">
-<label>Usuarios<input type="number" name="seats" min="0" max="9999" required value="{{$limits['seats']}}"></label>
+<label>Mensualidad COP<input type="number" min="0" max="999999999" name="price" value="{{$limits['price']??''}}" placeholder="Sin definir"></label><label>Usuarios<input type="number" name="seats" min="0" max="9999" required value="{{$limits['seats']}}"></label>
 <label>Espacio (MB)<input type="number" name="mb" min="0" max="1000000" value="{{$limits['mb']??0}}"></label><label><input style="width:auto" type="checkbox" name="ai" value="1" @checked($limits['ai']??false)> IA del plan</label>
 <label>Redes<input type="number" name="channels" min="0" max="5" required value="{{$limits['channels']}}"></label>
 <button>Guardar límites</button></form>
 @endforeach</article>
 <article class="box"><h2>Empresas y suscripciones</h2><p>Control manual de vigencias y suspensión. Sin cobros automáticos.</p>
+<form class="row"><input type="hidden" name="page" value="admin">
+<label>Buscar empresa<input name="empresaQ" value="{{request('empresaQ')}}"></label><label>Plan<select name="tier"><option value="">Todos</option>@foreach($plans as $tier)<option @selected(request('tier')===$tier)>{{$tier}}</option>@endforeach</select></label>
+<label>Estado<select name="situation"><option value="">Todos</option><option value="paused" @selected(request('situation')==='paused')>Suspendidas</option><option value="soon" @selected(request('situation')==='soon')>Vencen en 7 días</option></select></label><button>Filtrar</button><a href="{{$base}}?page=admin">Limpiar</a></form>
+<small>En el plan Prueba, una vigencia vacía aplica los días de prueba configurados a partir de hoy. Los precios son informativos.</small>
 @foreach($managed as $company)
+@php($terms=App\Services\Platform::limits($company->plan))
 @php($team=$members->get($company->id,collect()))
 @php($nets=App\Services\Platform::networks($company->id))
 <details><summary>#{{$company->id}} · {{$company->name}} · {{$company->plan}} · {{$company->suspended?'Suspendida':(($company->paid_until && $company->paid_until<now(App\Services\BrandClock::zone($company->id))->toDateString())?'Vencida':'Activa')}}</summary>
-<p>{{$team->count()}} usuarios · {{implode(', ',$nets)?:'Sin redes conectadas'}}</p>
+<p>{{isset($terms['price'])?'$ '.number_format($terms['price'],0,',','.').' COP / mes':'Sin precio definido'}} · {{$team->count()}} usuarios · {{implode(', ',$nets)?:'Sin redes conectadas'}}</p>
 <form method="post" class="row" action="/empresa/{{$company->id}}/plan">@csrf
 <label>Plan<select name="plan">@foreach($plans as $plan)<option @selected($company->plan===$plan)>{{$plan}}</option>@endforeach</select></label>
 <label>Vigencia opcional<input name="paid_until" type="date" value="{{$company->paid_until}}"></label>
 <label>Estado<select name="suspended"><option value="0">Activa</option><option value="1" @selected($company->suspended)>Suspendida</option></select></label><button>Guardar suscripción</button></form>
-@foreach($team as $u)<small>{{$u->email}} · {{$u->role}}</small>@endforeach
+<label>Buscar por correo o permiso<input type="search" oninput="this.closest('details').querySelectorAll('.person22').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(this.value.toLowerCase()))"></label>
+@foreach($team as $u)
+<div class="person22"><form method="post" class="row" action="/plataforma/member" onsubmit="return confirm('¿Aplicar este cambio de acceso?')">@csrf
+<input type="hidden" name="brand" value="{{$company->id}}"><input type="hidden" name="email" value="{{$u->email}}">
+<label>{{$u->email}} · {{$u->role}}<select name="role">@foreach(['Lectura','Editor','Admin','Retirar'] as $r22)<option @selected($u->role===$r22)>{{$r22}}</option>@endforeach</select></label><button class="soft">Aplicar permiso</button></form></div>
+@endforeach
 <form method="post" class="row" action="/plataforma/member">@csrf<input type="hidden" name="brand" value="{{$company->id}}">
 <label>Correo de usuario registrado<input type="email" name="email" required></label>
 <label>Acceso<select name="role">@foreach(['Lectura','Editor','Admin','Retirar'] as $role)<option>{{$role}}</option>@endforeach</select></label><button>Actualizar equipo</button></form>

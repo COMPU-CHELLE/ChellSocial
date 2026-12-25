@@ -5,7 +5,8 @@ $dash=$pro->dashboard($write);
 $curr=$dash['current'];$prev=$dash['past'];$tot=$curr['total'];
 @endphp
 <div class="pro">
-<div class="proHead"><small>RESUMEN MENSUAL · {{$today->format('d/m/Y')}}</small><h1>{{$b->name}}</h1>Del 1 al {{$today->day}} de este mes frente al mes anterior completo. El guion indica datos pendientes.</div>
+<div class="proHead"><small>RESUMEN MENSUAL · {{$today->format('d/m/Y')}}</small><h1>{{$b->name}}</h1>@if(!empty($details['slogan']))<p>{{$details['slogan']}}</p>@endif Del 1 al {{$today->day}} de este mes frente al mes anterior completo. El guion indica datos pendientes.</div>
+@include('pro.compare')
 <article class="box"><h2>Publicaciones confirmadas por día</h2>
 @php($peak=max([1,...array_column($curr['days'],'count')]))
 <div style="display:flex;gap:4px;overflow:auto;align-items:end">

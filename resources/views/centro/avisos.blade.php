@@ -50,8 +50,10 @@ function paint(d){snapshot=d;
  const h=document.createElement('h3');h.textContent=caption+' · '+amount;frag.append(h);
  for(const item of rows){
  const a=document.createElement('a'),icon=document.createElement('i'),text=document.createElement('span'),time=document.createElement('time');
+ a.title=caption+' · '+item.network+' · '+item.when;
  a.href=item.url;a.className='csItem';icon.dataset.net=item.network;icon.textContent=({Instagram:'◎',Facebook:'f',YouTube:'▶',TikTok:'♪'})[item.network]||'•';
  text.textContent=item.network+(item.type?' · '+item.type+(item.count>1?' × '+item.count:''):'');time.textContent=item.when;
+ if(item.count>1)text.title=item.count+' entradas pendientes';
  a.append(icon,text,time);frag.append(a);
  }
  }
