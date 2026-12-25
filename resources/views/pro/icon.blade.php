@@ -1,0 +1,1 @@
+<span aria-hidden="true" class="net" style="background:{{['Facebook'=>'#1877f2','Instagram'=>'linear-gradient(45deg,#ec8330,#ca277a,#633ace)','YouTube'=>'#d71929','TikTok'=>'#12131b','LinkedIn'=>'#0a66c2'][$net]??'#486380'}}">{{['Facebook'=>'f','Instagram'=>'◎','YouTube'=>'▶','TikTok'=>'♪','LinkedIn'=>'in'][$net]??'•'}}</span>

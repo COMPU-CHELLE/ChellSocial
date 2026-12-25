@@ -57,7 +57,7 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 </span>
 <time title="{{$stamp->format('d/m/Y H:i')}}">{{$stamp->format('d/m')}}</time>
 </span>
-<span class="csCopy"><span class="csName"><strong>{{$t['name']}}</strong>@if($t['state']==='Nuevo')<i aria-label="Nuevo"></i>@endif<time>{{$stamp->format('H:i')}}</time></span>
+<span class="csCopy"><span class="csName"><strong>{{$t['name']}}</strong>@if(($lastRead[$k]??0)<$t['time']&&$t['state']==='Nuevo')<i aria-label="Sin leer" title="Sin leer"></i>@endif<time>{{$stamp->format('H:i')}}</time></span>
 <span class="csExcerpt">{{isset($recent['agent'])?'Equipo · ':''}}{{Str::limit(Str::squish($recent['body']),100)}}</span></span>
 </a>
 @empty<p style="padding:16px">No hay conversaciones con estos filtros.</p>@endforelse
@@ -65,6 +65,10 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <section class="box" id="csActive" data-thread="{{$thread['thread']??''}}">
 @if($thread)
 @php($meta=$thread['meta'])
+<a href="{{$base}}/pro/crm?contact={{$thread['thread']}}#ficha">Abrir ficha CRM →</a>
+@if($thread['type']==='Mensaje'&&in_array($thread['net'],['Facebook','Instagram'])&&$admin)
+<img alt="" width="42" height="42" style="border-radius:50%;object-fit:cover" referrerpolicy="no-referrer" src="{{$base}}/avatar/{{$thread['thread']}}" onerror="this.hidden=true">
+@endif
 <h2>{{$thread['name']}} · {{$thread['net']}}</h2>
 <p id="csThreadState">{{$thread['type']}} · {{$thread['state']}} {{!empty($meta['lead'])?'· Oportunidad comercial':''}}</p>
 <form class="ctrl" method="post" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}">
@@ -72,10 +76,21 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <label>Estado<select name="state">@foreach(['Pendiente','En curso','Resuelto'] as $v)<option @selected($thread['state']===$v)>{{$v}}</option>@endforeach</select></label>
 <label>Etiqueta<input name="tag" value="{{$meta['tag']??''}}" maxlength="50"></label><label><input type="checkbox" name="lead" value="1" @checked($meta['lead']??false)> Oportunidad</label><button name="action" value="organize">Actualizar</button></form>
 <div class="scroll" id="dialogue">@foreach($thread['items'] as $m)
-<div class="bubble {{isset($m['agent'])?($m['mode']==='note'?'note':'out'):''}}"><small>{{$m['agent']??$m['name']}} · {{date_create('@'.$m['time'])->setTimezone($localZone)->format('d/m/Y H:i')}} {{isset($m['agent'])?($m['mode']==='note'?'· Nota interna':(!empty($m['external'])?'· Respuesta externa registrada':'· Enviado')):''}}</small><br>{{$m['body']}}</div>
+<div class="bubble {{isset($m['agent'])?($m['mode']==='note'?'note':'out'):''}}"><small>{{$m['agent']??$m['name']}} · {{date_create('@'.$m['time'])->setTimezone($localZone)->format('d/m/Y H:i')}} {{isset($m['agent'])?($m['mode']==='note'?'· Nota interna':(!empty($m['external'])?'· Respuesta externa registrada':'· Enviado')):''}}</small><br>{{$m['body']}}
+@foreach($m['photos']??[] as $img)
+@if(App\Services\Bandeja::mediaUrl($img))<br><img loading="lazy" referrerpolicy="no-referrer" style="max-width:min(280px,100%)" src="{{$img}}" alt="Imagen de Meta no disponible o vencida">@endif
+@endforeach
+@if(!empty($m['photoId']))<br><img loading="lazy" style="max-width:min(280px,100%)" src="{{$base}}/foto/{{$m['photoId']}}" alt="Imagen enviada">@endif
+</div>
 @endforeach</div><script>const dialogue=document.getElementById('dialogue');dialogue.scrollTop=dialogue.scrollHeight</script>
 @if($thread['url'])<a href="{{$thread['url']}}" target="_blank" rel="noopener">Abrir en {{$thread['net']}} ↗</a>@endif
 @if($templates->count())<label>Respuestas rápidas<select onchange="if(this.value)document.getElementById('response').value=this.value"><option value="">Seleccionar</option>@foreach($templates as $text)<option value="{{$text}}">{{Str::limit($text,55)}}</option>@endforeach</select></label>@endif
+@if($admin&&$thread['type']==='Mensaje'&&in_array($thread['net'],['Facebook','Instagram'])&&time()-$thread['time']<86400)
+<details><summary>Enviar imagen por mensaje privado</summary>
+<form method="post" enctype="multipart/form-data" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}">
+<label>JPG o PNG · hasta 4 MB<input name="photo" type="file" accept="image/png,image/jpeg" required></label>
+<label><input type="checkbox" name="confirm" value="1" required> Confirmo el envío real de esta imagen a {{$thread['name']}}.</label>
+<button name="action" value="reply">Enviar imagen</button></form></details>@endif
 <form method="post" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}"><label>Texto<textarea id="response" name="body" rows="4" required maxlength="1000">{{session('draft')}}</textarea></label>
 <div class="row"><button name="action" value="note">Guardar nota interna</button><button class="soft" name="action" value="external">Registrar respuesta ya enviada fuera</button><button name="action" class="soft" value="template">Guardar como plantilla del equipo</button></div>
 @if($admin&&$thread['account']&&in_array($thread['net'],['Facebook','Instagram']))

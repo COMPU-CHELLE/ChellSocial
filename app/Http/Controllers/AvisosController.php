@@ -61,6 +61,15 @@ final class AvisosController extends Controller
         $issues = (clone $posts)->whereIn('delivery', ['Revisar', 'Fallida'])->latest('updated_at')->get(['id', 'slot', 'network']);
         $links = fn ($rows) => $rows->take(12)->map(fn ($p) => ['network' => $p->network, 'when' => substr($p->slot, 0, 16), 'url' => $base.'?day='.substr($p->slot, 0, 10).'&edit='.$p->id])->values();
 
-        return response()->json(['through' => $max, 'total' => $total, 'threads' => $threads, 'messages' => $messages, 'draftCount' => $drafts->count(), 'drafts' => $links($drafts), 'issueCount' => $issues->count(), 'issues' => $links($issues)])->header('Cache-Control', 'private, no-store');
+        $reminders=[];
+        if($canRead){
+            foreach($c->rows('lead') as $id=>$lead)if(!empty($lead['due'])&&$lead['due']<=$now->toDateString()&&!in_array($lead['stage'],['Ganado','Perdido']))$reminders[]=['network'=>'CRM','type'=>'Seguimiento','when'=>$lead['due'],'url'=>$base.'/pro/crm?contact='.$id];
+            if($b->role==='Admin'){
+                if(!\Illuminate\Support\Facades\Cache::has('chell_worker'))$reminders[]=['network'=>'Cron','type'=>'Sin señal reciente','when'=>'Revisar','url'=>$base.'/pro/salud'];
+                foreach(DB::table('channels')->where('brand_id',$brand)->whereNotNull('expires')->where('expires','<=',time()+604800)->get() as $ch)if(empty($ch->renewal)||\Illuminate\Support\Facades\Cache::has("renew-failed:$brand:{$ch->network}:{$ch->expires}"))$reminders[]=['network'=>$ch->network,'type'=>'Revisar token','when'=>date('d/m',$ch->expires),'url'=>$base.'/pro/salud'];
+                if($b->paid_until&&$b->paid_until<=$now->copy()->addDays(7)->toDateString())$reminders[]=['network'=>'Plan','when'=>$b->paid_until,'url'=>$base.'/pro/salud'];
+            }
+        }
+        return response()->json(['reminders'=>$reminders,'through' => $max, 'total' => $total, 'threads' => $threads, 'messages' => $messages, 'draftCount' => $drafts->count(), 'drafts' => $links($drafts), 'issueCount' => $issues->count(), 'issues' => $links($issues)])->header('Cache-Control', 'private, no-store');
     }
 }

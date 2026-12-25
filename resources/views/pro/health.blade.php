@@ -1,0 +1,33 @@
+@php
+$worker=Cache::get('chell_worker');$stamp=fn($t)=>$t?date_create('@'.(int)$t)->setTimezone($day->timezone)->format('d/m/Y H:i'):'Sin registro';
+$nets=App\Services\Platform::networks($b->id);$channels=DB::table('channels')->where('brand_id',$b->id)->get()->keyBy('network');$sync=$c->rows('syncLog');
+$limit=App\Services\Platform::limits($b->plan)['mb']??0;$used=round($c->diskUsage()/1048576,2);
+$failed=$c->postsAll()->whereIn('delivery',['Revisar','Fallida'])->latest('updated_at')->limit(25)->get();$queue=$c->postsAll()->whereIn('delivery',['En cola','Enviando','Esperando','Procesando']);
+@endphp
+<div class="proGrid"><article class="box"><h3>Procesador</h3><b class="{{$worker?'good':'warn'}}">{{$worker?'Señal reciente':'Sin señal en 5 minutos'}}</b><p>Métricas externas · {{config('studio.stats')?'activas':'desactivadas'}}</p><p>Último ciclo de sincronización · {{$stamp(Cache::get('cs:sync:'.$b->id.':last'))}}</p></article>
+<article class="box"><h3>Entregas activas</h3><strong class="metric">{{(clone $queue)->count()}}</strong><a href="{{$base}}?page=envios">{{$queue->where('slot','<',now($day->timezoneName)->subMinutes(30))->count()}} con más de 30 minutos de retraso</a></article>
+<article class="box"><h3>Almacenamiento</h3><strong class="metric">{{$used}} MB</strong>{{$limit?$limit.' MB de cuota':'Sin cuota adicional'}}@if($limit)<progress value="{{$used}}" max="{{$limit}}"></progress>@if($used>=.85*$limit)<b class="warn">Espacio próximo a agotarse</b>@endif @endif</article>
+<article class="box"><h3>{{$b->plan}}</h3>Vigencia · {{$b->paid_until??'Sin fecha límite'}} @if($b->suspended||($b->paid_until&&$b->paid_until<=$day->addDays(7)->toDateString()))<p class="warn">Revisa tu suscripción.</p>@endif</article></div>
+<article class="box"><div class="row"><h2 class="grow">Conexiones</h2><a href="{{$base}}?page=redes">Gestionar redes</a></div>
+<p>Estado de las conexiones guardadas. La renovación automática se intenta al usar la cuenta cerca del vencimiento.</p>
+<div class="proGrid">@foreach(['Facebook','Instagram','YouTube','TikTok','LinkedIn'] as $net)
+@php($expires=$net==='LinkedIn'?((new App\Services\LinkedChannel($b->id))->active()['expires']??null):($channels->get($net)?->expires))
+@php($auto=filled($channels->get($net)?->renewal))
+@php($failedRenew=$auto&&Cache::has("renew-failed:{$b->id}:$net:$expires"))
+<div class="entry"><div class="netRow">@include('pro.icon') <b>{{$net}}</b></div>
+<span class="signal {{in_array($net,$nets)?'good':'idle'}}">{{in_array($net,$nets)?'Vinculada':'Sin vincular'}}</span>
+@if($expires)<small class="{{$failedRenew?'fault':(!$auto&&$expires<time()+604800?'warn':'')}}">Token · {{$stamp($expires)}}<br>{{$failedRenew?'Falló la renovación. Revisa la conexión.':($auto?'Renovación automática al usar':'Renovación manual')}}</small>@endif
+@foreach($sync->where('net',$net) as $row)<small class="{{$row['ok']?'':'warn'}}">{{$row['what']}} · {{$stamp($row['last'])}} @if(!$row['ok'])<br>Último intento · {{$stamp($row['date']??null)}}<br>{{$row['detail']??'Consulta fallida'}}@endif</small>@endforeach
+</div>@endforeach</div></article>
+<article class="box"><h2>Entregas por revisar</h2><p>Comprueba el canal antes de liberar un envío. El reintento requiere nueva autorización.</p>
+@forelse($failed as $p)<a class="entry" href="{{$base}}?page=agenda&edit={{$p->id}}&day={{substr($p->slot,0,10)}}">{{$p->network}} · #{{$p->id}} · {{$p->slot}}<small>{{Str::limit($p->result,180)}}</small></a>@empty<p>Sin incidencias de entrega abiertas.</p>@endforelse</article>
+<article class="box"><h2>Preferencias de empresa</h2>
+@if(in_array(config('mail.default'),['log','array']))<p class="warn">Correo saliente pendiente. Configura SMTP antes de activar el informe mensual.</p>@endif
+<form method="post">@csrf<label>Tono e identidad para IA<textarea name="tone" maxlength="300">{{$settings['tone']??''}}</textarea></label>
+<label><input type="checkbox" name="mail" value="1" @checked(!empty($settings['mail']))> Enviar el resumen el día 1 a mi correo de administrador ({{auth()->user()->email}})</label>
+<p>Al guardar, el destinatario será tu cuenta si marcas la casilla. Transporte configurado · {{config('mail.default')}}. Requiere correo saliente operativo.</p>
+<button>Guardar preferencias</button></form>
+@foreach($c->rows('mailLog')->take(3) as $month=>$doc)<small>{{$month}} · {{$doc['state']}}</small>@endforeach</article>
+@foreach(['incident'=>'Incidencias','activity'=>'Actividad del equipo'] as $kind=>$label)
+<details class="box"><summary>{{$label}} · últimos 50 registros</summary>@forelse($c->rows($kind)->take(50) as $log)<div class="entry">{{$stamp($log['at'])}} · {{$log['text']}}</div>@empty<p>Sin registros desde la instalación.</p>@endforelse</details>
+@endforeach

@@ -39,6 +39,7 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 <form class="row" method="post" action="/plataforma/plan">@csrf
 <b style="min-width:110px">{{$plan}}</b><input type="hidden" name="plan" value="{{$plan}}">
 <label>Usuarios<input type="number" name="seats" min="0" max="9999" required value="{{$limits['seats']}}"></label>
+<label>Espacio (MB)<input type="number" name="mb" min="0" max="1000000" value="{{$limits['mb']??0}}"></label><label><input style="width:auto" type="checkbox" name="ai" value="1" @checked($limits['ai']??false)> IA del plan</label>
 <label>Redes<input type="number" name="channels" min="0" max="5" required value="{{$limits['channels']}}"></label>
 <button>Guardar límites</button></form>
 @endforeach</article>

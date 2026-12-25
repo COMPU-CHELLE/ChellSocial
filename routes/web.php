@@ -104,3 +104,10 @@ Route::middleware(['auth','throttle:10,1'])->group(function(){
 
 Route::match(['get','post'],'/empresa/{brand}/avisos',\App\Http\Controllers\AvisosController::class)
     ->middleware(['auth','throttle:40,1'])->whereNumber('brand');
+
+Route::match(['get','post'],'/empresa/{brand}/pro/{tab}',\App\Http\Controllers\ProController::class)
+ ->middleware(['auth','throttle:20,1'])->whereNumber('brand')->whereIn('tab',['salud','crm','ideas','move','copy','excel','plantilla']);
+Route::get('/empresa/{brand}/avatar/{key}',[\App\Http\Controllers\MediaController::class,'avatar'])->middleware(['auth','throttle:30,1'])->whereNumber('brand')->where('key','[a-f0-9]{64}');
+Route::get('/empresa/{brand}/foto/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->middleware('auth')->whereNumber('brand')->whereUuid('id');
+Route::get('/media/temporal/{brand}/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->name('pro.photo')->middleware(['signed','throttle:90,1'])->whereNumber('brand')->whereUuid('id');
+Route::get('/avisos/tono.wav',[\App\Http\Controllers\MediaController::class,'tone'])->middleware('auth');

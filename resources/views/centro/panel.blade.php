@@ -35,6 +35,15 @@ $intro=$s['count'].' publicaciones confirmadas. '.$s['samples'].' con datos de r
 @endif
 <details data-csp="a.entry"><summary>Historial de informes · {{$reports->count()}}</summary>@foreach($reports as $id=>$doc)<a class="entry" href="{{$base}}/centro/informes?saved={{$id}}">{{$doc['title']}} · {{$doc['date']}}</a>@endforeach</details></div>
 @endif
+@if($page==='informes'&&$write&&!$saved)
+@php
+$box=new App\Services\Bandeja($b->id);
+$att=App\Services\Attention::stats($box->threads(),$box->today()->parse($d['from'],$box->today()->timezone)->timestamp,$box->today()->parse($d['to'],$box->today()->timezone)->addDay()->timestamp);
+@endphp
+<section class="box"><h2>Atención y respuestas por agente · todos los canales</h2>
+<p>{{$att['total']['in']}} entradas · {{$att['total']['out']}} respuestas · {{$att['total']['waiting']}} pendientes al cierre</p>
+@foreach($att['agents'] as $agent=>$n)<p>{{$agent}} · {{$n}} <progress max="{{max(1,$att['total']['out'])}}" value="{{$n}}"></progress></p>@endforeach</section>
+@endif
 <section class="box" data-live-block><h2>Resumen del período</h2><p style="white-space:pre-line">{{$saved?($reports[$saved]['summary']?:$intro):$intro}}</p>
 <small>Por fecha programada local. Cifras acumuladas por pieza, comparadas con las del período anterior desde el {{$d['before']}}. El guion indica datos desconocidos. Los totales pueden ser parciales.</small></section>
 <div class="gridx" data-live-block>

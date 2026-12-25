@@ -21,8 +21,8 @@ class PlatformController extends Controller
                     Platform::put('access', ['open' => (bool) $v['open'], 'days' => (int) $v['days']]);
                     break;
                 case 'plan':
-                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
-                    Platform::put('plan.'.$v['plan'], ['seats' => (int) $v['seats'], 'channels' => (int) $v['channels']]);
+                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'mb'=>'nullable|integer|min:0|max:1000000','seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
+                    Platform::put('plan.'.$v['plan'], ['mb'=>(int)($v['mb']??0),'ai'=>$r->boolean('ai'),'seats' => (int) $v['seats'], 'channels' => (int) $v['channels']]);
                     break;
                 case 'member':
                     $v = $r->validate(['brand' => 'required|integer|exists:brands,id', 'email' => 'required|email|exists:users,email', 'role' => 'required|in:Admin,Editor,Lectura,Retirar']);

@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\Http;
 
 class Bandeja extends Centro
 {
+    public static function mediaUrl($url){
+        if(!is_string($url)||!filter_var($url,FILTER_VALIDATE_URL)||parse_url($url,PHP_URL_SCHEME)!=='https')return null;
+        $host=strtolower(parse_url($url,PHP_URL_HOST)??'');
+        foreach(['fbcdn.net','fbsbx.com','cdninstagram.com','facebook.com','instagram.com'] as $domain)
+            if($host===$domain||str_ends_with($host,'.'.$domain))return $url;
+        return null;
+    }
     public function meta()
     {
         return DB::table('meta_pages')->where('brand_id', $this->brand)->first();
@@ -21,7 +28,7 @@ class Bandeja extends Centro
         return (new MetaPublisher)->client($token)->timeout(5)->connectTimeout(3);
     }
 
-    public function ingest($net, $type, $target, $contact, $name, $body, $at, $id, $account, $url = null)
+    public function ingest($net, $type, $target, $contact, $name, $body, $at, $id, $account, $url = null,$photos=[])
     {
         if (($body === null || $body === '') || ! $id || ! $target || ! $at) {
             return 0;
@@ -30,16 +37,20 @@ class Bandeja extends Centro
         $thread = hash('sha256', "$net|$account|$type|$target");
         $key = hash('sha256', "$thread|$id");
 
-        return $this->put('message', $key, compact('thread', 'net', 'type', 'target', 'contact', 'name', 'body', 'time', 'account', 'url'), true);
+        return $this->put('message', $key, compact('thread', 'net', 'type', 'target', 'contact', 'name', 'body', 'time', 'account', 'url','photos'), true);
     }
 
     private function messages($page, $net, $account)
     {
         $client = $this->client($page, $net)->timeout(12);
         $query = ['platform'=>$net==='Instagram'?'instagram':'messenger',
-            'fields'=>'id,messages.limit(20){id,from,to,message,created_time}', 'limit'=>20];
+            'fields'=>'id,messages.limit(20){id,from,to,message,created_time,attachments{image_data,mime_type}}', 'limit'=>20];
         $path = $page->page.'/conversations';
         $response = $client->get($path,$query);
+        if(!$response->successful() && in_array($response->status(),[400,403])){
+            $query['fields']='id,messages.limit(20){id,from,to,message,created_time}';
+            $response=$client->get($path,$query);
+        }
         if ($response->status()===400 && (int)$response->json('error.code')===100) {
             $query['fields']='id,messages.limit(20){id,from,message,created_time}';
             $response=$client->get($path,$query);
@@ -58,13 +69,19 @@ class Bandeja extends Centro
             }
             foreach ($messages as $m) {
                 $sender=(string)($m['from']['id']??'');
+                $photos=[];
+                foreach(($m['attachments']['data']??[]) as $a){
+                    $img=self::mediaUrl($a['image_data']['url']??$a['image_data']['preview_url']??null);
+                    if($img)$photos[]=$img;
+                }
                 $body=$m['message']??null;
+                if($photos&&!trim((string)$body))$body='[Imagen]';
                 $date=$m['created_time']??null;
                 $id=$m['id']??null;
                 if (!ctype_digit($sender)||!is_string($body)||trim($body)===''||!is_string($date)||!$date||!is_scalar($id)||!$id) continue;
                 try {$time=Day::parse($date)->timestamp;} catch (\Exception) {continue;}
                 if (!in_array($sender,$own,true)) {
-                    $in+=$this->ingest($net,'Mensaje',$sender,$sender,$m['from']['name']??$m['from']['username']??$sender,$body,$date,$id,$account);
+                    $in+=$this->ingest($net,'Mensaje',$sender,$sender,$m['from']['name']??$m['from']['username']??$sender,$body,$date,$id,$account,null,$photos);
                     continue;
                 }
                 $to=$m['to']['data']??[];
@@ -74,11 +91,11 @@ class Bandeja extends Centro
                 $thread=hash('sha256',"$net|$account|Mensaje|$peer");
                 $out+=$this->put('message',hash('sha256',"$thread|$id"),[
                     'thread'=>$thread,'agent'=>$net,'mode'=>'reply','external'=>true,'imported'=>true,
-                    'body'=>$body,'time'=>$time
+                    'body'=>$body,'time'=>$time,'photos'=>$photos
                 ],true);
             }
         }
-        return "$in entradas nuevas de $net · $out respuestas importadas. Se omiten mensajes sin texto.";
+        return "$in entradas nuevas de $net · $out respuestas importadas. Se omiten mensajes sin texto ni imagen compatible.";
     }
 
     private function mergeReplies($items)
@@ -153,7 +170,7 @@ class Bandeja extends Centro
         $info = $this->rows('info');
 
         return $this->rows('message')->groupBy('thread')->map(function ($items, $key) use ($info) {
-            $items = $this->mergeReplies($items)->sortBy('time');
+            $items = $this->mergeReplies($items)->sortBy(fn($item)=>2*$item['time']+(int)isset($item['agent']));
             $last = $items->whereNull('agent')->last();
             if (! $last) {
                 return null;
@@ -161,7 +178,7 @@ class Bandeja extends Centro
             $meta = $info[$key] ?? [];
             $state = ($meta['seen'] ?? 0) < $last['time'] ? 'Nuevo' : ($meta['state'] ?? 'Nuevo');
             $answer=$items->where('mode','reply')->last();
-            if ($state==='Nuevo' && $answer && $answer['time']>$last['time']) $state='En curso';
+            if ($state==='Nuevo' && $answer && $answer['time']>=$last['time']) $state='En curso';
             $first=$items->whereNull('agent')->first()['time'];
             $reply = $items->where('mode', 'reply')->where('time','>=',$first)->first();
 
@@ -169,7 +186,7 @@ class Bandeja extends Centro
         })->filter()->sortByDesc('time');
     }
 
-    public function send(array $t, string $body)
+    public function send(array $t, string $body, ?string $photo=null)
     {
         $net = $t['net'];
         $page = $this->meta();
@@ -184,6 +201,7 @@ class Bandeja extends Centro
             }
             $url = $page->page.'/messages';
             $payload = ['recipient' => ['id' => $target], 'message' => ['text' => $body]];
+            if($photo)$payload['message']=['attachment'=>['type'=>'image','payload'=>['url'=>$photo]]];
             if (! $ig) {
                 $payload['messaging_type'] = 'RESPONSE';
             }

@@ -17,7 +17,7 @@
 <dialog id="csNotice" aria-labelledby="csNoticeTitle">
 <div class="row"><h2 class="grow" id="csNoticeTitle">Notificaciones</h2><button type="button" class="soft" id="csDismiss">Cerrar</button></div>
 <small id="csNoticeTime">Buscando novedades…</small>
-<div id="csNoticeList"></div>
+<label><input type="checkbox" id="alertTone"> Sonido para mensajes nuevos</label><div id="csNoticeList"></div>
 <button id="csRead" type="button" hidden>Marcar avisos de bandeja como leídos</button>
 <p><small>Mensajes y comentarios de los últimos 7 días. Los avisos de entrega y los borradores permanecen hasta que cambie su estado.</small></p>
 <div class="row">@if($b->role!=='Lectura')<a href="{{$base}}/centro/bandeja">Abrir bandeja</a>@endif <a href="{{$base}}?page=envios">Ver envíos</a></div>
@@ -26,8 +26,16 @@
 (()=>{
 const by=id=>document.getElementById(id),bell=by('csBell'),modal=by('csNotice'),badge=by('csTotal'),side=by('csSide'),list=by('csNoticeList'),status=by('csNoticeTime'),read=by('csRead');
 let through=0,busy=false,last='',stopped=false;
+const chooseSound=by('alertTone'),pref='cs-tone-{{$b->id}}-{{auth()->id()}}',tone=new Audio('/avisos/tono.wav');tone.preload='none';
+chooseSound.checked=localStorage.getItem(pref)==='yes';
+function ping(){tone.currentTime=0;tone.play().catch(()=>{})}
+chooseSound.onchange=()=>{localStorage.setItem(pref,chooseSound.checked?'yes':'no');if(chooseSound.checked)ping()};
+let latest=null;
 function paint(d){
- const count=d.total+d.draftCount+d.issueCount;
+ const timestamp=Math.max(0,...d.messages.map(m=>m.time));
+ if(chooseSound.checked&&latest!==null&&timestamp>latest&&!document.hidden)ping();
+ latest=Math.max(latest||0,timestamp);
+ const count=d.total+d.draftCount+d.issueCount+d.reminders.length;
  badge.textContent=count>99?'99+':count;badge.hidden=!count;
  bell.setAttribute('aria-label','Notificaciones · '+count);
  if(side){side.textContent=d.threads;side.hidden=!d.threads;side.title=d.threads+' conversaciones con avisos pendientes'}
@@ -35,7 +43,7 @@ function paint(d){
  status.textContent='Actualizado · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
  const key=JSON.stringify(d);if(last===key)return;last=key;
  const frag=document.createDocumentFragment();
- for(const [caption,amount,rows] of [['Mensajes y comentarios',d.total,d.messages],['Envíos para revisar',d.issueCount,d.issues],['Borradores · próximas 48 h',d.draftCount,d.drafts]]){
+ for(const [caption,amount,rows] of [['Seguimientos y sistema',d.reminders.length,d.reminders],['Mensajes y comentarios',d.total,d.messages],['Envíos para revisar',d.issueCount,d.issues],['Borradores · próximas 48 h',d.draftCount,d.drafts]]){
  if(!amount)continue;
  const h=document.createElement('h3');h.textContent=caption+' · '+amount;frag.append(h);
  for(const item of rows){

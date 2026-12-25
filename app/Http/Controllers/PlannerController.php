@@ -157,6 +157,7 @@ class PlannerController extends Controller
         }
         unset($v['image']);
         if ($r->hasFile('image')) {
+            (new \App\Services\Pro($brand))->quota($r->file('image')->getSize());
             $v['image'] = $r->file('image')->store("brands/$brand", 'local');
             abort_unless($v['image'], 500);
         } elseif ($r->filled('source')) {
@@ -165,6 +166,7 @@ class PlannerController extends Controller
             $path = $r->source[0] === 'p' ? $this->posts($brand)->where('id', $sid)->value('image') : DB::table('brand_files')->where('brand_id', $brand)->where('video', false)->where('id', $sid)->value('path');
             abort_unless($path, 404);
             $copy = 'brands/'.$brand.'/'.Str::uuid().'.'.pathinfo($path, PATHINFO_EXTENSION);
+            (new \App\Services\Pro($brand))->quota(Storage::disk('local')->size($path));
             abort_unless(Storage::disk('local')->copy($path, $copy), 500);
             $v['image'] = $copy;
         } elseif ($r->boolean('clear_image')) {
@@ -225,6 +227,7 @@ class PlannerController extends Controller
             if ($r->boolean('palette') && function_exists('imagecreatefromstring')) {
                 $v['color'] = BrandClock::color($file);
             }
+            (new \App\Services\Pro($brand))->quota($file->getSize());
             $path = $file->store("brands/$brand", 'local');
             abort_unless($path, 500);
             $v['logo'] = DB::table('brand_files')->insertGetId(['brand_id' => $brand, 'name' => 'Logo · '.mb_substr($file->getClientOriginalName(), 0, 120), 'path' => $path, 'video' => false, 'created_at' => now(), 'updated_at' => now()]);
@@ -280,7 +283,8 @@ class PlannerController extends Controller
         $this->access($brand, true);
         $r->validate(['file' => 'required|file|mimes:jpeg,png,webp,mp4,webm|max:20480']);
         $f = $r->file('file');
-        $path = $f->store("brands/$brand", 'local');
+        (new \App\Services\Pro($brand))->quota($f->getSize());
+            $path = $f->store("brands/$brand", 'local');
         abort_unless($path, 500);
         DB::table('brand_files')->insert(['brand_id' => $brand, 'name' => mb_substr($f->getClientOriginalName(), 0, 160), 'path' => $path, 'video' => str_starts_with($f->getMimeType(), 'video/'), 'created_at' => now(), 'updated_at' => now()]);
 
@@ -351,6 +355,10 @@ class PlannerController extends Controller
             }
             if ($v['action'] === 'release') {
                 abort_unless(in_array($p->delivery, ['En cola', 'Simular', 'Simulada', 'Revisar', 'Esperando']), 409);
+                if($p->delivery==='Revisar'){
+                    if($p->remote_id||!$r->boolean('checked_network'))return back()->withErrors(['retry'=>'Verifica primero que no se publicó. Un identificador remoto requiere revisión manual.']);
+                    (new \App\Services\Pro($brand))->logEvent('incident','Revisión manual #'.$p->id.' · '.Str::limit($p->result??'',120));
+                }
                 $q->update(['delivery' => null, 'nonce' => null, 'destination' => null, 'container_id' => null, 'result' => null, 'updated_at' => now()]);
 
                 return back()->with('notice', 'Publicación devuelta al calendario local.');

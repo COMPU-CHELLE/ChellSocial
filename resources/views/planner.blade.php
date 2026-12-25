@@ -15,6 +15,8 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <div class="row heading"><div class="grow"><small>{{$today->timezoneName}} · {{mb_strtoupper($today->locale('es')->isoFormat('ddd D MMM YYYY'))}}</small><h1>{{$names[$page]}}</h1></div>
 @if($showCreate)<a class="btn" href="{{$link(['new'=>1])}}">＋ Nueva publicación</a>@endif</div>
 @if($inactive)<aside>Plan inactivo. La edición del calendario y las entregas están bloqueadas.</aside>@endif
+@if($page==='inicio') @include('pro.home') @endif
+@if($page==='ia') @include('pro.style') @include('pro.ideas') @endif
 @if($page==='datos') @include('results') @endif
 @if(in_array($page,['inicio','agenda','datos']))
 <div class="row controls"><h2 class="grow">{{$view==='mes'?$start->locale('es')->isoFormat('MMMM YYYY'):($view==='dia'?$start->locale('es')->isoFormat('ddd D MMM YYYY'):$start->locale('es')->isoFormat('D MMM').' – '.$end->subDay()->locale('es')->isoFormat('D MMM YYYY'))}}</h2>
@@ -26,14 +28,15 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 @foreach(['network'=>['Todas las redes',$networks],'state'=>['Todos los estados',['Borrador','Planificada']]] as $k=>[$title,$options])
 <select aria-label="{{$title}}" name="{{$k}}" onchange="this.form.requestSubmit()"><option value="">{{$title}}</option>@foreach($options as $n)<option @selected(request($k)===$n)>{{$n}}</option>@endforeach</select>
 @endforeach<button class="soft">Buscar</button><a href="{{$link(['q'=>null,'network'=>null,'state'=>null])}}">Limpiar</a></form>
+@include('pro.calendar')
 <div class="gridcal {{$view}}">
 @if($view==='mes')@for($j=1;$j<$start->dayOfWeekIso;$j++)<div class="blank"></div>@endfor @endif
 @foreach($dates as $date)
 @php($ds=$date->toDateString())
-<section class="column {{$ds===$today->toDateString()?'today':''}}">
+<section data-drop="{{$ds}}" class="column {{$ds===$today->toDateString()?'today':''}}">
 <div class="row"><a href="{{$link(['view'=>'dia','day'=>$ds])}}">{{$date->locale('es')->isoFormat('ddd D')}}</a>@if($showCreate)<a class="plus" href="{{$link(['day'=>$ds,'new'=>1])}}">＋</a>@endif</div>
 @forelse($groups->get($ds,[]) as $post)
-<a class="card post" href="{{$link(['day'=>$ds,'edit'=>$post->id])}}" title="{{$post->network}} · {{$post->state}}">
+<a @if(!$post->delivery&&!$post->remote_id&&$write) data-movable="{{$post->id}}" data-original="{{$post->slot}}" @endif style="border-left:4px solid {{['Facebook'=>'#1877f2','Instagram'=>'#db427c','YouTube'=>'#df3434','TikTok'=>'#0c9996','LinkedIn'=>'#0967a1'][$post->network]??'#8791aa'}}" class="card post"  href="{{$link(['day'=>$ds,'edit'=>$post->id])}}" title="{{$post->network}} · {{$post->state}}">
 <div class="row"><b class="net {{$post->network}}">{{$labels[$post->network]}}</b><b>{{substr($post->slot,11,5)}}</b></div>
 @if($view!=='mes'&&$post->image)<img loading="lazy" src="{{$base}}/imagen/{{$post->id}}" alt="Vista previa">@endif
 @if($post->video_id)<small>▶ Video</small>@endif<div class="excerpt">{{Str::limit($post->body,$view==='dia'?5000:110)}}</div><em class="{{$post->state==='Planificada'?'ready':''}}">{{$post->delivery??$post->state}}</em></a>
@@ -85,22 +88,14 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 </details>
 <label>Imagen · JPG, PNG o WebP hasta 5 MB<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
 @if($edit?->image)<label><input type="checkbox" name="clear_image" value="1"> Quitar imagen</label>@endif
-<details class="preview"><summary>Vista previa del contenido</summary><b>{{$b->name}}</b><img hidden alt="Vista previa"><p style="white-space:pre-wrap"></p></details>
 <label>Estado local<select name="state">@foreach(['Borrador','Planificada'] as $state)<option @selected(old('state',$edit?->state)===$state)>{{$state}}</option>@endforeach</select></label>
 @if($write&&!$edit?->delivery)<button>Guardar en calendario</button>@endif
 </fieldset></form>
+@include('pro.preview')
 @if($edit&&in_array($edit->network,['Instagram','Facebook','TikTok','YouTube','LinkedIn'])) @include('delivery') @endif
 @if($edit&&$write&&!$edit->delivery)<form method="post" action="{{$base}}/retirar/{{$edit->id}}" onsubmit="return confirm('¿Eliminar esta publicación local y su imagen?')">@csrf<button class="soft">Eliminar publicación</button></form>@endif
 </dialog><script>const editor=document.querySelector('#editor');editor.showModal();
-const preview=editor.querySelector('.preview'),image=preview.querySelector('img');let temp;
-function updatePreview(){
-preview.querySelector('p').textContent=editor.querySelector('textarea').value;
-const file=editor.querySelector('[name=image]').files[0];
-if(temp)URL.revokeObjectURL(temp);
-const src=file?(temp=URL.createObjectURL(file)):(editor.querySelector('[name=clear_image]')?.checked?null:editor.querySelector('.thumb')?.src);
-image.hidden=!src;if(src)image.src=src;
-}
-preview.addEventListener('toggle',updatePreview);editor.addEventListener('input',()=>{if(preview.open)updatePreview()})</script>
+</script>
 @endif
 @if($errors->any())<script>const d=document.querySelector('dialog[open]');if(d)d.prepend(document.querySelector('[role=alert]'))</script>@endif
 @endsection

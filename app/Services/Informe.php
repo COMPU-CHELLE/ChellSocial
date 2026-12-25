@@ -17,6 +17,7 @@ class Informe
             }
             $data[] = [...$row, $r['checked']];
         }
+        if(isset($d['sheet'])) $data=$d['sheet'];
         if ($format === 'csv') {
             return response()->streamDownload(function () use ($data) {
                 $out = fopen('php://output', 'w');

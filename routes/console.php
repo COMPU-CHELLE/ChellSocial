@@ -56,6 +56,7 @@ Artisan::command('chell:campana {email} {--empresa=}', function () {
                     continue;
                 }
                 $path = 'brands/'.$brand->id.'/'.Str::uuid().'.png';
+                (new \App\Services\Pro($brand->id))->quota(filesize($folder.$file));
                 if (! Storage::disk('local')->put($path, file_get_contents($folder.$file))) {
                     throw new RuntimeException('No se pudo guardar la imagen.');
                 }
@@ -295,3 +296,9 @@ Artisan::command('chell:revisar {brand=1}', function (MetaPublisher $meta) {
 })->name('centro-historial')->dailyAt('12:17')->withoutOverlapping(60);
 
 Schedule::call(fn()=>\App\Services\ChellSync::run())->name('chell:sincronizar')->everyMinute()->withoutOverlapping(5);
+
+Schedule::call(function(){
+ foreach(DB::table('brands')->where('suspended',false)->pluck('id') as $id){
+    try{(new \App\Services\Pro($id))->monthly();}catch(\Throwable $e){report($e);}
+ }
+})->name('chell-resumen-mensual')->hourlyAt(24)->withoutOverlapping(60);

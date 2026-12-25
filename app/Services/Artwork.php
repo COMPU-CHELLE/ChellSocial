@@ -27,6 +27,7 @@ class Artwork
             'image/png' => 'png','image/jpeg' => 'jpg','image/webp' => 'webp',default => throw new RuntimeException
         };
         $path = 'brands/'.$brand->id.'/'.Str::uuid().'.'.$ext;
+        (new Pro($brand->id))->quota(strlen($raw));
         if (! Storage::disk('local')->put($path, $raw)) {
             throw new RuntimeException;
         }

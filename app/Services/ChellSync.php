@@ -30,7 +30,7 @@ class ChellSync
 
     public static function brand(int $id, float $start): void
     {
-        $box = new Bandeja($id);
+        $box = new Pro($id);
         $day = $box->today();
         $until = DB::table('brands')->where('id', $id)->value('paid_until');
         if ($until && $until < $day->toDateString()) {
@@ -40,15 +40,33 @@ class ChellSync
         $auth = $box->rows('auth')->get('meta');
         $allowed = $page && ($auth['page'] ?? null) === $page->page;
         $prefix = "cs:sync:$id:";
-        $work = function ($key, $ttl, $fn) use ($prefix, $start) {
+        $work = function ($key, $ttl, $fn, $net=null) use ($prefix, $start,$box) {
             if (microtime(true) - $start > 19 || ! Cache::add($prefix.$key, true, $ttl)) {
                 return false;
             }
+            $detail=null;
             try {
                 $ok = (bool) $fn();
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
                 $ok = false;
+                if($net==='YouTube'&&str_starts_with($key,'comments:')){
+                    $label='Publicación #'.(int)substr($key,9).' · ';
+                    if($e instanceof \Illuminate\Http\Client\RequestException){
+                        $response=$e->response;
+                        $reason=$response->json('error.errors.0.reason');
+                        $detail=$label.'HTTP '.$response->status().' · '.match($reason){
+                            'commentsDisabled'=>'Comentarios desactivados en este video',
+                            'videoNotFound'=>'Video no disponible',
+                            'quotaExceeded','dailyLimitExceeded'=>'Cuota de consultas agotada',
+                            'insufficientPermissions'=>'Permisos de lectura insuficientes',
+                            'forbidden'=>'Acceso denegado al recurso',
+                            'authError','invalidCredentials'=>'Autorización rechazada',
+                            default=>'YouTube rechazó la consulta'
+                        };
+                    }else $detail=$label.($e instanceof \Illuminate\Http\Client\ConnectionException?'Problema de conexión':'No se pudo completar la lectura');
+                }
             }
+            if($net)$box->syncMark($net,explode(':',$key)[0]==='post'?'Métricas':(str_starts_with($key,'comments:')?'Comentarios':'Seguidores'),$ok,$detail);
             if (! $ok) {
                 Cache::put($prefix.$key, true, min(3600, max(600, $ttl)));
             }
@@ -70,6 +88,7 @@ class ChellSync
                 } catch (\Throwable) {
                     $status = 'reintento pendiente';
                 }
+                $box->syncMark($net,'Bandeja',$status==='al día');
                 Cache::put($key.':status', $status, 130);
                 if ($status !== 'al día') {
                     Cache::put($key, true, 300);
@@ -81,7 +100,8 @@ class ChellSync
         $n = 0;
         if ($stats) {
             foreach ($posts as $post) {
-                if ($work('post:'.$post->id, 1800, fn () => (new Insights)->refresh($post))) {
+                if($post->network==='TikTok')continue;
+                if ($work('post:'.$post->id, 1800, fn () => (new Insights)->refresh($post),$post->network)) {
                     $n++;
                 }
                 if ($n >= 3 || microtime(true) - $start > 19) {
@@ -105,7 +125,7 @@ class ChellSync
                 }
 
                 return preg_match('/^\d+ entradas nuevas/', $box->pull($p->network, 'Comentario', $p->id));
-            })) {
+            },$p->network)) {
                 $comments++;
             }
             if ($comments >= 2 || microtime(true) - $start > 19) {
@@ -113,8 +133,10 @@ class ChellSync
             }
         }
         if ($stats) {
+            $connected=Platform::networks($id);
             foreach (['Facebook', 'Instagram', 'YouTube'] as $net) {
-                if ($work('audience:'.$day->toDateString().$net, 21600, fn () => $box->audience($net))) {
+                if(!in_array($net,$connected,true))continue;
+                if ($work('audience:'.$day->toDateString().$net, 21600, fn () => $box->audience($net),$net)) {
                     break;
                 }
             }

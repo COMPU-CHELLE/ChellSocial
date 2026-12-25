@@ -28,7 +28,8 @@ if($isLinked)$dest=$ln['account']??null;
 <button name="action" value="live" onclick="return confirm('¿Autorizar el envío real de la versión guardada a {{$edit->network}} el {{$edit->slot}} ({{$today->timezoneName}})?')">Autorizar envío real</button>
 @else<p>Para un envío real debes vincular la cuenta, activar el modo real y guardar como Planificada.</p>@endif
 @elseif(in_array($edit->delivery,['En cola','Simular','Esperando','Revisar','Simulada']))
-<button class="soft" name="action" value="release" onclick="return confirm('¿Volver al calendario local? Comprueba antes si se publicó en la red. No se eliminará contenido externo.')">Cancelar o volver al calendario local</button>
+@if($edit->delivery==='Revisar')<label><input type="checkbox" name="checked_network" value="1"> Verifiqué en la red que no se publicó y que no sigue procesándose.</label>@endif
+<button class="soft" name="action" value="release"  onclick="return confirm('¿Volver al calendario local? Comprueba antes si se publicó en la red. No se eliminará contenido externo.')">Cancelar o volver al calendario local</button>
 @endif
 </form>
 @endif

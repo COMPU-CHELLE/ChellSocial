@@ -66,6 +66,7 @@ class December
                         $row = $key + ['slot' => $slot, 'dec_piece' => $piece, 'body' => $origin->body, 'state' => 'Planificada', 'created_at' => now(), 'updated_at' => now()];
                         if ($net === 'Facebook') {
                             $path = "brands/$brand/".Str::uuid().'.png';
+                            (new Pro($brand))->quota($disk->size($origin->image));
                             if (! $disk->copy($origin->image, $path)) {
                                 throw new RuntimeException('No se pudo copiar la imagen.');
                             }
@@ -78,6 +79,7 @@ class December
                                     throw new RuntimeException("Video $piece incompleto.");
                                 }
                                 $path = "brands/$brand/".Str::uuid().'.mp4';
+                                (new Pro($brand))->quota(filesize($src));
                                 if (! $disk->put($path, file_get_contents($src))) {
                                     throw new RuntimeException('No se pudo guardar el video.');
                                 }
