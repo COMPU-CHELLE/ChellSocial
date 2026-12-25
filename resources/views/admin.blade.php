@@ -9,13 +9,18 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 .cs-admin{display:grid;gap:16px}.cs-admin summary{cursor:pointer;font-weight:700;padding:10px 0}.cs-admin .row{align-items:end;gap:12px;flex-wrap:wrap}.cs-admin label{min-width:120px;flex:1}.cs-admin input,.cs-admin select{width:100%;min-width:0}.cs-admin details{border-top:1px solid #8695ad38;padding:8px 0}.cs-admin small{display:block;margin:.5rem 0}.cs-admin code{overflow-wrap:anywhere}.cs-admin form{margin:12px 0}
 </style>
 <div class="cs-admin">
+<article class="box"><h2>Configuración general · ChellSocial 2.1</h2>
+<p><a href="#correo21">Correo e IA</a> · <a href="#global21">Aplicaciones</a> · <a href="{{$base}}?page=marca">Marca</a> · <a href="{{$base}}/pro/salud">Salud</a> · <a href="{{$base}}?page=perfil">Mi perfil</a></p>
+<details><summary>Historial de versiones</summary><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
 <article class="box"><h2>Plataforma · {{$managed->total()}} empresas · {{DB::table('users')->count()}} usuarios</h2>
 <form method="post" class="row" action="/plataforma/access">@csrf
 <label>Registro de empresas<select name="open"><option value="0">Cerrado</option><option value="1" @selected($open)>Abierto</option></select></label>
 <label>Días de prueba para empresas nuevas<input type="number" name="days" min="0" max="365" required value="{{$settings['days']??0}}"></label><button>Guardar acceso</button></form>
 <small>Con 0 días se aplica el plan Local sin vencimiento. El registro crea una empresa con su administrador. Las empresas existentes mantienen su plan.</small>
 @if($open)<code>{{url('/registro')}}</code>@endif</article>
-<article class="box"><h2>Aplicaciones globales</h2>
+<div id="correo21">@include('pro.services')</div>
+<article class="box"><h2 id="global21">Aplicaciones globales</h2>
+<p>Meta en {{$b->name}} · {{DB::table('social_credentials')->where(['brand_id'=>$b->id,'network'=>'Facebook'])->exists()?'Configuración propia':(filled(App\Services\SocialKeys::read(0,'Facebook')['secret']??null)?'Configuración compartida':'Sin claves de aplicación')}}. El estado de la cuenta vinculada se consulta en <a href="{{$base}}?page=redes">Redes sociales</a>.</p>
 <p>Las credenciales propias de cada empresa conservan prioridad. Solo se comparten las claves de aplicación. Cada cliente autoriza su propia cuenta.</p>
 @foreach(App\Services\Platform::NETS as $net)
 @php($ready=filled(App\Services\SocialKeys::read(0,$net)['secret']??null))

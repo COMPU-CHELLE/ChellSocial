@@ -20,7 +20,7 @@ class AccountController extends Controller
         $r->validate(['email' => 'required|email|max:254']);
         $r->merge(['email' => strtolower($r->email)]);
         if ($mode === 'forgot') {
-            Password::sendResetLink($r->only('email'));
+            try { Password::sendResetLink($r->only('email')); } catch (\Throwable) { \Illuminate\Support\Facades\Log::warning("Fallo de entrega de recuperación de acceso."); }
 
             return back()->with('notice', 'Si la cuenta existe, recibirás un enlace de recuperación.');
         }

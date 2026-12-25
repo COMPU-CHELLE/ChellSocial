@@ -111,3 +111,9 @@ Route::get('/empresa/{brand}/avatar/{key}',[\App\Http\Controllers\MediaControlle
 Route::get('/empresa/{brand}/foto/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->middleware('auth')->whereNumber('brand')->whereUuid('id');
 Route::get('/media/temporal/{brand}/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->name('pro.photo')->middleware(['signed','throttle:90,1'])->whereNumber('brand')->whereUuid('id');
 Route::get('/avisos/tono.wav',[\App\Http\Controllers\MediaController::class,'tone'])->middleware('auth');
+
+Route::middleware(['auth','throttle:15,1'])->group(function(){
+ Route::match(['get','post'],'/mi-foto',[\App\Http\Controllers\Team21Controller::class,'photo']);
+ Route::post('/empresa/{brand}/invitar',[\App\Http\Controllers\Team21Controller::class,'invite'])->whereNumber('brand');
+});
+Route::match(['get','post'],'/invitacion/{key}',[\App\Http\Controllers\Team21Controller::class,'accept'])->middleware('throttle:12,1')->where('key','[a-zA-Z0-9]{60}');

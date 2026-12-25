@@ -51,7 +51,7 @@ class Bandeja extends Centro
             $query['fields']='id,messages.limit(20){id,from,to,message,created_time}';
             $response=$client->get($path,$query);
         }
-        if ($response->status()===400 && (int)$response->json('error.code')===100) {
+        if (in_array($response->status(),[400,403],true) && in_array((int)$response->json('error.code'),[100,200,10],true)) {
             $query['fields']='id,messages.limit(20){id,from,message,created_time}';
             $response=$client->get($path,$query);
         }

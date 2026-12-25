@@ -6,6 +6,14 @@ $curr=$dash['current'];$prev=$dash['past'];$tot=$curr['total'];
 @endphp
 <div class="pro">
 <div class="proHead"><small>RESUMEN MENSUAL · {{$today->format('d/m/Y')}}</small><h1>{{$b->name}}</h1>Del 1 al {{$today->day}} de este mes frente al mes anterior completo. El guion indica datos pendientes.</div>
+<article class="box"><h2>Publicaciones confirmadas por día</h2>
+@php($peak=max([1,...array_column($curr['days'],'count')]))
+<div style="display:flex;gap:4px;overflow:auto;align-items:end">
+@for($i=1;$i<=$today->day;$i++)
+@php($n=$curr['days'][$today->format('Y-m-').sprintf('%02d',$i)]['count']??0)
+<a style="flex:1;min-width:25px;text-align:center" href="{{$base}}?page=agenda&view=dia&day={{$today->format('Y-m-').sprintf('%02d',$i)}}" title="{{$i}} · {{$n}} publicaciones">{{$n?:''}}<div style="background:linear-gradient(#7963ee,#166e93);height:{{2+72*$n/$peak}}px;border-radius:5px 5px 0 0"></div>{{$i}}</a>
+@endfor
+</div></article>
 <div class="proGrid">
 @foreach(['count'=>'Publicaciones confirmadas','actions'=>'Interacciones','views'=>'Vistas'] as $k=>$name)
 <article class="box"><b>{{$name}}</b><strong class="metric">{{$tot[$k]??'—'}}</strong><small>Mes anterior · {{$prev['total'][$k]??'—'}} @if(isset($tot[$k],$prev['total'][$k])) · {{sprintf('%+d',$tot[$k]-$prev['total'][$k])}} @endif</small>

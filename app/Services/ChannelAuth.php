@@ -27,7 +27,7 @@ class ChannelAuth
         $keys = SocialKeys::read($brand, $net);
         $google = $net === 'YouTube';
         $url = $google ? 'https://accounts.google.com/o/oauth2/v2/auth' : 'https://www.tiktok.com/v2/auth/authorize/';
-        $params = $google ? ['client_id' => $keys['id'], 'access_type' => 'offline', 'prompt' => 'consent', 'scope' => 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'] : ['client_key' => $keys['id'], 'scope' => 'video.publish'];
+        $params = $google ? ['client_id' => $keys['id'], 'access_type' => 'offline', 'prompt' => 'consent', 'scope' => 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl'] : ['client_key' => $keys['id'], 'scope' => 'video.publish'];
 
         return $url.'?'.http_build_query($params + ['response_type' => 'code', 'redirect_uri' => $this->redirectUri($net), 'state' => $state], '', '&', PHP_QUERY_RFC3986);
     }

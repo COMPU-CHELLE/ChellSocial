@@ -49,22 +49,29 @@ class ChellSync
                 $ok = (bool) $fn();
             } catch (\Throwable $e) {
                 $ok = false;
+                if(in_array($net,['Facebook','Instagram'],true))$detail=Integrations::reason($e);
                 if($net==='YouTube'&&str_starts_with($key,'comments:')){
                     $label='Publicación #'.(int)substr($key,9).' · ';
-                    if($e instanceof \Illuminate\Http\Client\RequestException){
+                    if($e instanceof Renewal){$detail=$label.'Verifica el canal y el destino guardado.';}elseif($e instanceof \Illuminate\Http\Client\RequestException){
                         $response=$e->response;
-                        $reason=$response->json('error.errors.0.reason');
+                        $reason=$response->json('error.errors.0.reason')??$response->json('error.status');
                         $detail=$label.'HTTP '.$response->status().' · '.match($reason){
                             'commentsDisabled'=>'Comentarios desactivados en este video',
                             'videoNotFound'=>'Video no disponible',
                             'quotaExceeded','dailyLimitExceeded'=>'Cuota de consultas agotada',
                             'insufficientPermissions'=>'Permisos de lectura insuficientes',
                             'forbidden'=>'Acceso denegado al recurso',
+                            'rateLimitExceeded','userRateLimitExceeded'=>'Límite temporal de consultas',
                             'authError','invalidCredentials'=>'Autorización rechazada',
                             default=>'YouTube rechazó la consulta'
                         };
                     }else $detail=$label.($e instanceof \Illuminate\Http\Client\ConnectionException?'Problema de conexión':'No se pudo completar la lectura');
                 }
+            }
+            if($net==='YouTube' && str_starts_with($key,'comments:')){
+                $id=substr($key,9);
+                $box->put('ytCheck',$id,['ok'=>$ok,'date'=>time(),'detail'=>$detail,'post'=>$id]);
+                $box->query('ytCheck')->where('updated_at','<',now()->subDays(30))->delete();
             }
             if($net)$box->syncMark($net,explode(':',$key)[0]==='post'?'Métricas':(str_starts_with($key,'comments:')?'Comentarios':'Seguidores'),$ok,$detail);
             if (! $ok) {
@@ -82,13 +89,15 @@ class ChellSync
                 if (microtime(true) - $start > 19 || ! Cache::add($key, true, 55)) {
                     continue;
                 }
+                $detail=null;
                 try {
                     $msg = $box->pull($net, 'Mensaje', null);
                     $status = preg_match('/^\d+ entradas nuevas/', $msg) ? 'al día' : 'revisar conexión';
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
                     $status = 'reintento pendiente';
+                    $detail=Integrations::reason($e);
                 }
-                $box->syncMark($net,'Bandeja',$status==='al día');
+                $box->syncMark($net,'Bandeja',$status==='al día',$detail);
                 Cache::put($key.':status', $status, 130);
                 if ($status !== 'al día') {
                     Cache::put($key, true, 300);
@@ -124,7 +133,9 @@ class ChellSync
                     return true;
                 }
 
-                return preg_match('/^\d+ entradas nuevas/', $box->pull($p->network, 'Comentario', $p->id));
+                $outcome=$box->pull($p->network, 'Comentario', $p->id);
+                if(!preg_match('/^\d+ entradas nuevas/', $outcome))throw new Renewal('Comprueba la cuenta vinculada y el destino de la publicación.');
+                return true;
             },$p->network)) {
                 $comments++;
             }

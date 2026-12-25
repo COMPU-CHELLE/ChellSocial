@@ -16,6 +16,8 @@ class PlatformController extends Controller
         abort_unless(auth()->id() === config('studio.superuser'), 403);
         try {
             switch ($action) {
+                case 'services':
+                    return \App\Services\Integrations::manage($r);
                 case 'access':
                     $v = $r->validate(['open' => 'required|boolean', 'days' => 'required|integer|min:0|max:365']);
                     Platform::put('access', ['open' => (bool) $v['open'], 'days' => (int) $v['days']]);

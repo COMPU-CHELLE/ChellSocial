@@ -65,6 +65,12 @@ $hasKeys=$b->role==='Admin' && $net!=='Instagram' && filled(App\Services\SocialK
 @endif
 
 @elseif($hasKeys || $c)
+@if($net==='YouTube')
+<p>Para consultar comentarios se solicita youtube.force-ssl. Google permite ver, editar y eliminar permanentemente videos, valoraciones, comentarios y subtítulos con este permiso. La sincronización solo lee comentarios.</p>
+@if($c)
+<strong>{{match(json_decode($c->options??'{}',true)['comments_scope']??null){true=>'Permiso de comentarios concedido',false=>'Permiso de comentarios pendiente. Renueva el acceso.',default=>'Permiso sin comprobar. Renueva con el mismo canal.'} }}</strong>
+@endif
+@endif
 <form method="post" action="{{$base}}/canal/{{$net}}">@csrf
 
 @if($hasKeys)<button>{{$c?'Renovar acceso':'Conectar '.$net}}</button>@endif

@@ -66,7 +66,7 @@ class ChannelController extends Controller
             $res = $oauth->exchange($net, $r->code, $brand);
             $name = $video->connect($brand, $net, $res['access_token'], $res, $job);
 
-            return $to->with('notice', "Cuenta conectada: $name");
+            return $to->with('notice', "Cuenta conectada: $name".($net==='YouTube' && !in_array('https://www.googleapis.com/auth/youtube.force-ssl',preg_split('/\s+/',trim($res['scope']??'')),true) ? ' · Permiso de comentarios sin confirmar. Revisa Redes sociales.' : ''));
         } catch (Renewal $e) {
             return $to->withErrors(['network' => $e->getMessage()]);
         } catch (\Throwable) {

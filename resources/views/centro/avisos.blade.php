@@ -18,6 +18,7 @@
 <div class="row"><h2 class="grow" id="csNoticeTitle">Notificaciones</h2><button type="button" class="soft" id="csDismiss">Cerrar</button></div>
 <small id="csNoticeTime">Buscando novedades…</small>
 <label><input type="checkbox" id="alertTone"> Sonido para mensajes nuevos</label><div id="csNoticeList"></div>
+<label>Mostrar avisos<select id="csFilter"><option value="">Todos</option><option>Seguimientos y sistema</option><option>Mensajes y comentarios</option><option>Envíos para revisar</option><option>Borradores · próximas 48 h</option></select></label>
 <button id="csRead" type="button" hidden>Marcar avisos de bandeja como leídos</button>
 <p><small>Mensajes y comentarios de los últimos 7 días. Los avisos de entrega y los borradores permanecen hasta que cambie su estado.</small></p>
 <div class="row">@if($b->role!=='Lectura')<a href="{{$base}}/centro/bandeja">Abrir bandeja</a>@endif <a href="{{$base}}?page=envios">Ver envíos</a></div>
@@ -30,8 +31,9 @@ const chooseSound=by('alertTone'),pref='cs-tone-{{$b->id}}-{{auth()->id()}}',ton
 chooseSound.checked=localStorage.getItem(pref)==='yes';
 function ping(){tone.currentTime=0;tone.play().catch(()=>{})}
 chooseSound.onchange=()=>{localStorage.setItem(pref,chooseSound.checked?'yes':'no');if(chooseSound.checked)ping()};
-let latest=null;
-function paint(d){
+let latest=null,snapshot;
+by('csFilter').onchange=()=>{last=null;if(snapshot)paint(snapshot)};
+function paint(d){snapshot=d;
  const timestamp=Math.max(0,...d.messages.map(m=>m.time));
  if(chooseSound.checked&&latest!==null&&timestamp>latest&&!document.hidden)ping();
  latest=Math.max(latest||0,timestamp);
@@ -44,7 +46,7 @@ function paint(d){
  const key=JSON.stringify(d);if(last===key)return;last=key;
  const frag=document.createDocumentFragment();
  for(const [caption,amount,rows] of [['Seguimientos y sistema',d.reminders.length,d.reminders],['Mensajes y comentarios',d.total,d.messages],['Envíos para revisar',d.issueCount,d.issues],['Borradores · próximas 48 h',d.draftCount,d.drafts]]){
- if(!amount)continue;
+ if(!amount||(by('csFilter').value&&by('csFilter').value!==caption))continue;
  const h=document.createElement('h3');h.textContent=caption+' · '+amount;frag.append(h);
  for(const item of rows){
  const a=document.createElement('a'),icon=document.createElement('i'),text=document.createElement('span'),time=document.createElement('time');
@@ -53,7 +55,7 @@ function paint(d){
  a.append(icon,text,time);frag.append(a);
  }
  }
- if(!count){const p=document.createElement('p');p.textContent='Estás al día. No hay avisos pendientes.';frag.append(p)}
+ if(!frag.childNodes.length){const p=document.createElement('p');p.textContent='Sin avisos pendientes en esta selección.';frag.append(p)}
  list.replaceChildren(frag);
 }
 async function load(mark=false){

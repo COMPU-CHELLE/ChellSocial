@@ -52,6 +52,19 @@ class ProController extends Controller
                     return $c->calendar($r);
                 }
                 if ($tab === 'crm') {
+                    if ($r->input('action') === 'stage') {
+                        $v=$r->validate(['code'=>'required|string|regex:/^[0-9a-f-]{32,64}$/D','stage'=>['required',Rule::in(Pro::STAGES)],'prior'=>['required',Rule::in(Pro::STAGES)]]);
+                        return DB::transaction(function()use($brand,$c,$v,$base){
+                            Renewal::lock($brand);
+                            $key=$v['code'];
+                            $row=$c->query('lead')->where('code',$key)->lockForUpdate()->first();
+                            $lead=$row?$c->read($row):$c->leads()->get($key);
+                            abort_unless($lead,404);
+                            if($lead['stage']!==$v['prior'])return back()->withErrors(['stage'=>'Otra persona actualizó la etapa. Revisa la ficha.']);
+                            $c->put('lead',$key,array_merge($lead,['stage'=>$v['stage'],'by'=>auth()->user()->name,'time'=>time()]));
+                            return redirect("$base/pro/crm#tablero")->with('notice','Etapa actualizada.');
+                        });
+                    }
                     $v = $r->validate(['code' => 'nullable|regex:/^[0-9a-f-]{32,64}$/D', 'name' => 'required|string|max:100', 'phone' => 'nullable|string|max:40', 'email' => 'nullable|email|max:180', 'net' => 'required|string|max:40', 'due' => 'nullable|date_format:Y-m-d', 'amount' => 'nullable|integer|min:0|max:999999999999', 'notes' => 'nullable|string|max:3000', 'stage' => ['required', Rule::in(Pro::STAGES)]]);
                     $key = $v['code'] ?? (string) Str::uuid();
                     $thread = $c->threads()->get($key);

@@ -45,6 +45,7 @@
 <h2>Imágenes del calendario</h2><div class="gallery">
 @foreach($images as $p)<article class="box"><a href="{{$base}}/imagen/{{$p->id}}" target="_blank"><img loading="lazy" src="{{$base}}/imagen/{{$p->id}}" alt="{{$p->network}}"></a><p>{{$p->network}} · {{substr($p->slot,0,10)}}</p>@if($write)<a href="{{$base}}?new=1&source=p{{$p->id}}">Reutilizar imagen →</a>@endif</article>@endforeach</div>
 @elseif($page==='perfil')
+<form class="box narrow" action="/mi-foto" method="post" enctype="multipart/form-data">@csrf<h2>Foto personal</h2><label>JPEG o PNG · hasta 2 MB<input type="file" name="foto" accept="image/png,image/jpeg"></label><button>Guardar foto</button><button class="soft" name="remove" value="1">Quitar foto</button></form>
 <form class="box narrow" method="post" action="{{$base}}/profile">@csrf<h2>{{auth()->user()->email}}</h2>
 <label>Nombre<input required name="name" value="{{auth()->user()->name}}"></label><p>Deja las contraseñas vacías si solo cambias tu nombre.</p>
 <label>Contraseña actual<input type="password" name="current_password" autocomplete="current-password"></label><label>Nueva contraseña<input type="password" name="password" minlength="12" autocomplete="new-password"></label><label>Confirmar contraseña<input type="password" name="password_confirmation" autocomplete="new-password"></label><button>Guardar perfil</button></form>

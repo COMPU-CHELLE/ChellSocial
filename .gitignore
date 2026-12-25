@@ -26,7 +26,13 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-*.zip
+# Respaldos y archivos temporales
 *.bak
-*.php.txt
+VideoService.php.txt
 routes/web-respaldo.php
+/ChellSuite/
+/ChellSuite21/
+/*.zip
+
+*.zip
+*.php.txt

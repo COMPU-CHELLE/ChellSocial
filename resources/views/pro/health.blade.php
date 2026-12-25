@@ -19,9 +19,21 @@ $failed=$c->postsAll()->whereIn('delivery',['Revisar','Fallida'])->latest('updat
 @if($expires)<small class="{{$failedRenew?'fault':(!$auto&&$expires<time()+604800?'warn':'')}}">Token · {{$stamp($expires)}}<br>{{$failedRenew?'Falló la renovación. Revisa la conexión.':($auto?'Renovación automática al usar':'Renovación manual')}}</small>@endif
 @foreach($sync->where('net',$net) as $row)<small class="{{$row['ok']?'':'warn'}}">{{$row['what']}} · {{$stamp($row['last'])}} @if(!$row['ok'])<br>Último intento · {{$stamp($row['date']??null)}}<br>{{$row['detail']??'Consulta fallida'}}@endif</small>@endforeach
 </div>@endforeach</div></article>
+@php($checks=$c->rows('ytCheck')->take(15))
+@if($checks->isNotEmpty())
+<details class="box"><summary>YouTube · últimas consultas de comentarios por publicación</summary>
+@if($checks->contains(fn($x)=>str_contains($x['detail']??'', 'Permisos de lectura insuficientes')))
+<p>Google denegó la lectura. En YouTube elige Renovar acceso con el mismo canal y permite gestionar contenido. Verifica el resultado tras la siguiente consulta.</p><a href="{{$base}}?page=redes">Revisar permisos de YouTube →</a>
+@endif
+@foreach($checks as $check)
+<a class="entry" href="{{$base}}?page=agenda&edit={{$check['post']}}"><b>#{{$check['post']}}</b> · {{$stamp($check['date'])}}<small class="{{$check['ok']?'good':'warn'}}">{{$check['ok']?'Lectura correcta':($check['detail']??'Consulta fallida')}}</small></a>
+@endforeach
+</details>
+@endif
 <article class="box"><h2>Entregas por revisar</h2><p>Comprueba el canal antes de liberar un envío. El reintento requiere nueva autorización.</p>
 @forelse($failed as $p)<a class="entry" href="{{$base}}?page=agenda&edit={{$p->id}}&day={{substr($p->slot,0,10)}}">{{$p->network}} · #{{$p->id}} · {{$p->slot}}<small>{{Str::limit($p->result,180)}}</small></a>@empty<p>Sin incidencias de entrega abiertas.</p>@endforelse</article>
 <article class="box"><h2>Preferencias de empresa</h2>
+@if(auth()->id()===config('studio.superuser'))<a href="{{$base}}?page=admin">Configurar correo e IA en Administración →</a>@endif
 @if(in_array(config('mail.default'),['log','array']))<p class="warn">Correo saliente pendiente. Configura SMTP antes de activar el informe mensual.</p>@endif
 <form method="post">@csrf<label>Tono e identidad para IA<textarea name="tone" maxlength="300">{{$settings['tone']??''}}</textarea></label>
 <label><input type="checkbox" name="mail" value="1" @checked(!empty($settings['mail']))> Enviar el resumen el día 1 a mi correo de administrador ({{auth()->user()->email}})</label>

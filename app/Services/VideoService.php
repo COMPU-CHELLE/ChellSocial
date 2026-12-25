@@ -82,6 +82,9 @@ class VideoService
             } elseif (isset($oauth['scope']) && ! preg_match('~https://www.googleapis.com/auth/youtube(?:\.upload|\.force-ssl)?(?: |$)~', $oauth['scope'])) {
                 throw new Renewal('YouTube no confirmó el permiso de publicación.');
             }
+            if ($net==='YouTube') {
+                $options['comments_scope']=isset($oauth['scope']) ? in_array('https://www.googleapis.com/auth/youtube.force-ssl',preg_split('/\s+/',trim($oauth['scope'])),true) : null;
+            }
             DB::table('channels')->updateOrInsert(['brand_id' => $brand, 'network' => $net], ['account' => $account, 'label' => $label, 'secret' => Crypt::encryptString($token), 'renewal' => isset($oauth['refresh_token']) ? Crypt::encryptString($oauth['refresh_token']) : ($same ? $old->renewal : null), 'expires' => isset($oauth['expires_in']) ? time() + (int) $oauth['expires_in'] : null, 'options' => json_encode($options, JSON_THROW_ON_ERROR), 'created_at' => $old?->created_at ?? now(), 'updated_at' => now()]);
         });
 

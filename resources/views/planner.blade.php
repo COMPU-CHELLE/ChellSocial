@@ -70,6 +70,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <h2>Empresas</h2><form method="post" action="/empresa">@csrf<label>Nombre de la nueva empresa<input name="company" required></label><button>Crear empresa</button></form>
 @if($b->role==='Admin')<h2>Equipo de {{$b->name}}</h2>
 @foreach($team as $member)<p>{{$member->email}} · {{$member->role}}</p>@endforeach
+<form method="post" action="{{$base}}/invitar">@csrf<label>Invitar por correo<input type="email" name="email" required></label><label>Permisos<select name="role"><option>Lectura</option><option>Editor</option></select></label><button>Enviar invitación</button><small>Válida durante 48 horas. Requiere correo saliente.</small></form>
 <form method="post" action="{{$base}}/equipo">@csrf<label>Correo de una cuenta registrada<input type="email" name="email" required></label><label>Acceso<select name="role"><option>Lectura</option><option>Editor</option><option>Retirar</option></select></label><button>Actualizar acceso</button></form>@endif
 </dialog>
 @if($edit||request('new'))

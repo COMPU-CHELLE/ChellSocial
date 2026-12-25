@@ -16,7 +16,12 @@ $paths+=['salud'=>'M2 12h5l3-8 4 16 3-8h5','crm'=>'M4 21v-3a5 5 0 015-5h6a5 5 0 
 @if(in_array($key,['inicio','redes']))<small>{{$key==='inicio'?'ESPACIO DE TRABAJO':'GESTIÓN'}}</small>@endif
 <a title="{{$label}}" class="{{$page===$key?'active':''}}" href="{{$key==='team'?'#team':$base.(in_array($key,['salud','crm'])?'/pro/':(in_array($key,['analisis','informes','bandeja'])?'/centro/':'?page=')).$key}}" @if($key==='team') onclick="document.querySelector('#team').showModal();return false" @endif><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{$paths[$key]}}"/></svg><span>{{$label}}</span>@if($key==='bandeja')<b class="csDot" id="csSide" hidden></b>@endif</a>
 @endforeach
-<div class="grow"></div><a href="{{$base}}?page=perfil"><i class="avatar">{{mb_strtoupper(mb_substr(auth()->user()->name,0,1))}}</i><span>{{auth()->user()->name}}<br><small>{{$b->role}}</small></span></a></nav>
+<div class="grow"></div><a href="{{$base}}?page=perfil">@if(is_file(storage_path('app/private/perfil/'.auth()->id().'.jpg')))
+<img src="/mi-foto" alt="Mi perfil" style="border-radius:50%;width:36px;height:36px;object-fit:cover">
+@else
+<i class="avatar">{{mb_strtoupper(mb_substr(auth()->user()->name,0,1))}}</i>
+@endif
+<span>{{auth()->user()->name}}<br><small>{{$b->role}}</small></span></a></nav>
 <header><button class="soft" aria-label="Menú" onclick="localStorage.fold=document.body.classList.toggle('fold')?'1':'0'">☰</button>
 @if(!empty($details['logo']))<img alt="Logotipo de la empresa" width="34" height="34" style="width:34px;object-fit:contain;margin:0" src="{{$base}}/file/{{$details['logo']}}">@endif
 <select style="border-left:4px solid {{$details['color']??'#5847d9'}}" aria-label="Empresa"  onchange="location.href=this.value">@foreach($brands as $item)<option value="/empresa/{{$item->id}}" @selected($item->id===$b->id)>{{$item->name}}</option>@endforeach</select><div class="grow"></div>

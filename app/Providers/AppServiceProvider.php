@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\Integrations;
 use App\Services\Pro;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +26,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(RouteMatched::class, function ($event) {
+            if (! $event->request->is('empresa/*', 'cuenta/*', 'plataforma/*')) {
+                return;
+            }
+            Integrations::apply();
+        });
+        Event::listen(CommandStarting::class, function ($event) {
+            if (str_starts_with((string) $event->command, 'chell:') || in_array($event->command, ['schedule:run', 'schedule:work'])) {
+                Integrations::apply();
+            }
+        });
         Event::listen(RequestHandled::class, function ($event) {
             $r = $event->request;
             if (! $r->isMethod('post') || $r->input('action') === 'autoInbox' || ! $r->route() || ! auth()->check() || $r->is('*/avisos')) {

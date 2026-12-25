@@ -18,7 +18,7 @@ class CentroController extends Controller
         $brands = DB::table('brands')->join('brand_members', 'brands.id', '=', 'brand_members.brand_id')->where('user_id', auth()->id())->select('brands.*', 'brand_members.role')->get();
         $b = $brands->firstWhere('id', $brand);
         abort_unless($b, 404);
-        $c = new Bandeja($brand);
+        $c = new \App\Services\Pro($brand);
         $day = $c->today();
         $today = $day->toDateString();
         $admin = $b->role === 'Admin';
@@ -50,13 +50,16 @@ class CentroController extends Controller
                         $key = "cs:auto:$brand:$network";
                         $result = Cache::get($key.':status');
                         if (Cache::add($key, true, 55)) {
+                            $detail=null;
                             try {
                                 $message = $c->pull($network, 'Mensaje', null);
                                 $result = preg_match('/^(?:[0-9]+ entradas nuevas|Instagram · [0-9]+ conversaciones consultadas)/u', $message)
                                     ? 'al día' : 'revisar conexión';
-                            } catch (\Throwable) {
+                            } catch (\Throwable $e) {
                                 $result = 'reintento pendiente';
+                                $detail=\App\Services\Integrations::reason($e);
                             }
+                            $c->syncMark($network,'Bandeja',$result==='al día',$detail);
                             Cache::put($key.':status', $result, 120);
                         }
                         $autoStatus .= $network.' · '.($result ?? 'consultando').'   ';
