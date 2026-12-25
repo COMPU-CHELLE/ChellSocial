@@ -82,5 +82,6 @@ $hasKeys=$b->role==='Admin' && $net!=='Instagram' && filled(App\Services\SocialK
 @endif
 </article>
 @endforeach
+@include('centro.linkedin')
 </div>
 <script>document.querySelectorAll('.cs-modal').forEach(d=>d.addEventListener('close',()=>d.querySelectorAll('input[type=password]').forEach(i=>i.value='')))</script>

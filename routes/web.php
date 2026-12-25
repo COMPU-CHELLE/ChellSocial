@@ -90,3 +90,10 @@ Route::middleware(['auth','throttle:12,1'])->group(function () {
 
 \Illuminate\Support\Facades\Route::post('/empresa/{brand}/youtube-lote', \App\Http\Controllers\YouTubeBatchController::class)
     ->whereNumber('brand')->middleware(['auth','throttle:6,1']);
+
+Route::middleware(['auth','throttle:60,1'])->match(['get','post'],'/empresa/{brand}/centro/{tab}',\App\Http\Controllers\CentroController::class)->whereNumber('brand')->whereIn('tab',['analisis','informes','bandeja']);
+
+Route::middleware(['auth','throttle:10,1'])->group(function(){
+ Route::post('/empresa/{brand}/linkedin',[\App\Services\LinkedChannel::class,'start'])->whereNumber('brand');
+ Route::get('/linkedin/regreso',[\App\Services\LinkedChannel::class,'finish']);
+});

@@ -51,6 +51,9 @@ class DecemberTest extends TestCase
         }
         $this->assertSame(19, DB::table('social_posts')->where('delivery', 'En cola')->count());
         $this->post('/empresa/1/medir/1', ['status' => 'Publicada', 'actual' => '2026-12-24T08:04', 'likes' => 7, 'comments' => 2])->assertSessionHasNoErrors();
+        // Una medición manual no confirma una entrega de Meta.
+        $this->assertSame(0,(new December)->stats(DB::table('social_posts')->get())['Instagram']['published']);
+        DB::table('social_posts')->where('id',1)->update(['delivery'=>'Publicada']);
         $s = (new December)->stats(DB::table('social_posts')->get());
         $this->assertSame(1, $s['Instagram']['ontime']);
         $this->assertSame(9, $s['Instagram']['interactions']);

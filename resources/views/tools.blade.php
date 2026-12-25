@@ -7,7 +7,7 @@
 @if($page==='admin') @include('admin')
 @elseif($page==='envios')
 <div class="stats">@foreach(['En espera'=>['Simular','En cola','Esperando','Enviando','Procesando'],'Simuladas'=>['Simulada'],'Publicadas'=>['Publicada'],'Por revisar'=>['Revisar']] as $name=>$states)<article class="box"><small>{{$name}}</small><strong>{{$outbox->whereIn('delivery',$states)->count()}}</strong></article>@endforeach</div>
-<section class="box"><h2>Últimos 100 registros de entrega</h2>
+<section class="box" data-csp="a.line"><h2>Últimos 100 registros de entrega</h2>
 @forelse($outbox as $p)
 <a class="row line" href="{{$base}}?day={{substr($p->slot,0,10)}}&edit={{$p->id}}"><b class="net {{$p->network}}">{{$labels[$p->network]}}</b><span class="grow">{{Str::limit($p->body,70)}}<br><small>{{$p->result}} {{$p->remote_id}}</small></span><small>{{substr($p->slot,0,16)}}</small><em class="{{$p->delivery==='Publicada'?'ready':''}}">{{$p->delivery}}</em></a>
 @empty<p>Abre una publicación de Facebook o Instagram guardada en Planificación. Elige Simular para probar el proceso sin publicar.</p><a href="{{$base}}?page=agenda">Abrir calendario →</a>@endforelse</section>

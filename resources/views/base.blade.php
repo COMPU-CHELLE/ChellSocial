@@ -8,4 +8,4 @@
 @if(session('notice'))<aside role="status">{{session('notice')}}</aside>@endif
 @if($errors->any())<aside role="alert">{{ $errors->first() }}</aside>@endif
 @yield('content')
-</main><footer>ChellSocial &nbsp; / &nbsp; Compuchelle Soluciones Tecnológicas</footer></body></html>
+</main><footer>ChellSocial &nbsp; / &nbsp; Compuchelle Soluciones Tecnológicas</footer>@include('centro.pager')</body></html>

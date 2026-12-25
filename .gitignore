@@ -26,51 +26,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-
-# Seguridad y credenciales
-.env.*
-!.env.example
-*.pem
-*.key
-*.p12
-*.pfx
-credentials.json
-client_secret*.json
-service-account*.json
-.npmrc
-
-# Bases de datos locales
-*.sqlite
-*.sqlite3
-*.sqlite-*
-*.db
-*.sql
-*.sql.gz
-
-# Respaldos
 *.zip
-*.rar
-*.7z
 *.bak
-*.backup
-*.tar
-*.tar.gz
-/backups/
-/respaldos/
-
-# Archivos privados y temporales
-/storage/app/**
-!/storage/app/**/
-!/storage/app/**/.gitignore
-/storage/logs/*.log
-/bootstrap/cache/*.php
-/public/uploads/
-/public/storage
-
-# Diagnósticos temporales
-/diagnostico-pieza1.php
-/comprobar-ig.php
-/ig-ruta.php
-/instalar-tt.php
-/VideoService.php.txt
-/routes/web-respaldo.php
+*.php.txt
+routes/web-respaldo.php

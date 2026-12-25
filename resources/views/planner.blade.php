@@ -51,7 +51,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <article class="box"><h2>Por red social</h2>
 @foreach($networks as $net)<a class="row network" href="{{$link(['page'=>'agenda','network'=>$net])}}"><b class="net {{$net}}">{{$labels[$net]}}</b><span class="grow">{{$net}}</span><b>{{$posts->where('network',$net)->count()}}</b></a>@endforeach
 </article></div>
-<article class="box list"><h2>{{$page==='datos'?'Detalle del periodo':'Agenda del periodo'}}</h2>
+<article class="box list" data-csp="a.line"><h2>{{$page==='datos'?'Detalle del periodo':'Agenda del periodo'}}</h2>
 @forelse($posts->take($page==='datos'?$posts->count():5) as $p)
 <a class="row line" href="{{$base}}?day={{substr($p->slot,0,10)}}&edit={{$p->id}}">@if($p->image)<img src="{{$base}}/imagen/{{$p->id}}" alt="">@endif
 <b class="net {{$p->network}}">{{$labels[$p->network]}}</b><span class="grow">{{Str::limit($p->body,85)}}</span><small>{{substr($p->slot,8,2)}}/{{substr($p->slot,5,2)}} · {{substr($p->slot,11,5)}}</small><em class="{{$p->state==='Planificada'?'ready':''}}">{{$p->delivery??$p->state}}</em></a>
@@ -87,7 +87,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <label>Estado local<select name="state">@foreach(['Borrador','Planificada'] as $state)<option @selected(old('state',$edit?->state)===$state)>{{$state}}</option>@endforeach</select></label>
 @if($write&&!$edit?->delivery)<button>Guardar en calendario</button>@endif
 </fieldset></form>
-@if($edit&&in_array($edit->network,['Instagram','Facebook','TikTok','YouTube'])) @include('delivery') @endif
+@if($edit&&in_array($edit->network,['Instagram','Facebook','TikTok','YouTube','LinkedIn'])) @include('delivery') @endif
 @if($edit&&$write&&!$edit->delivery)<form method="post" action="{{$base}}/retirar/{{$edit->id}}" onsubmit="return confirm('¿Eliminar esta publicación local y su imagen?')">@csrf<button class="soft">Eliminar publicación</button></form>@endif
 </dialog><script>const editor=document.querySelector('#editor');editor.showModal();
 const preview=editor.querySelector('.preview'),image=preview.querySelector('img');let temp;

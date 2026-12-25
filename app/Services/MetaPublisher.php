@@ -54,7 +54,8 @@ class MetaPublisher
         if (in_array($p->network, VideoService::NETWORKS)) {
             return (new VideoService)->check($p);
         }
-        if (! in_array($p->network, ['Facebook', 'Instagram'])) {
+        if ($p->network==='LinkedIn' && (!trim($p->body)||mb_strlen($p->body)>3000||!empty($p->video_id))) return 'LinkedIn admite texto de hasta 3000 caracteres e imagen opcional.';
+        if (! in_array($p->network, ['Facebook', 'Instagram','LinkedIn'])) {
             return 'Red no compatible.';
         }
         if ($p->network === 'Instagram') {
@@ -155,6 +156,10 @@ class MetaPublisher
                 if ($p->delivery === 'Simular') {
                     $finish('Simulada', 'Prueba local completada sin contactar a la red.');
 
+                    continue;
+                }
+                if ($p->network==='LinkedIn'){
+                    (new LinkedChannel($p->brand_id))->publish($p,$finish);
                     continue;
                 }
                 if (in_array($p->network, VideoService::NETWORKS)) {

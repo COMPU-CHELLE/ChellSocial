@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+class ChellSync
+{
+    public static function run(): void
+    {
+        $start = microtime(true);
+        $ids = DB::table('brands')->where('suspended', false)->orderBy('id')->pluck('id');
+        if (! $ids->count()) {
+            return;
+        }
+        $offset = (int) Cache::get('cs:auto:cursor', 0) % $ids->count();
+        foreach ($ids->slice($offset)->concat($ids->take($offset)) as $id) {
+            Cache::put('cs:auto:cursor', (++$offset) % $ids->count(), 86400);
+            try {
+                self::brand($id, $start);
+            } catch (\Throwable) {
+                Cache::put("cs:sync:$id:error", now()->timestamp, 3600);
+            }
+            if (microtime(true) - $start > 19) {
+                break;
+            }
+        }
+    }
+
+    public static function brand(int $id, float $start): void
+    {
+        $box = new Bandeja($id);
+        $day = $box->today();
+        $until = DB::table('brands')->where('id', $id)->value('paid_until');
+        if ($until && $until < $day->toDateString()) {
+            return;
+        }
+        $page = $box->meta();
+        $auth = $box->rows('auth')->get('meta');
+        $allowed = $page && ($auth['page'] ?? null) === $page->page;
+        $prefix = "cs:sync:$id:";
+        $work = function ($key, $ttl, $fn) use ($prefix, $start) {
+            if (microtime(true) - $start > 19 || ! Cache::add($prefix.$key, true, $ttl)) {
+                return false;
+            }
+            try {
+                $ok = (bool) $fn();
+            } catch (\Throwable) {
+                $ok = false;
+            }
+            if (! $ok) {
+                Cache::put($prefix.$key, true, min(3600, max(600, $ttl)));
+            }
+
+            return true;
+        };
+        if ($allowed) {
+            foreach (['Facebook', 'Instagram'] as $net) {
+                if ($net === 'Instagram' && ! $page->instagram) {
+                    continue;
+                }
+                $key = "cs:auto:$id:$net";
+                if (microtime(true) - $start > 19 || ! Cache::add($key, true, 55)) {
+                    continue;
+                }
+                try {
+                    $msg = $box->pull($net, 'Mensaje', null);
+                    $status = preg_match('/^\d+ entradas nuevas/', $msg) ? 'al día' : 'revisar conexión';
+                } catch (\Throwable) {
+                    $status = 'reintento pendiente';
+                }
+                Cache::put($key.':status', $status, 130);
+                if ($status !== 'al día') {
+                    Cache::put($key, true, 300);
+                }
+            }
+        }
+        $stats = config('studio.stats');
+        $posts = $box->posts()->whereNotNull('remote_id')->where('slot', '>=', $day->subDays(30)->toDateTimeString())->latest('slot')->limit(100)->get();
+        $n = 0;
+        if ($stats) {
+            foreach ($posts as $post) {
+                if ($work('post:'.$post->id, 1800, fn () => (new Insights)->refresh($post))) {
+                    $n++;
+                }
+                if ($n >= 3 || microtime(true) - $start > 19) {
+                    break;
+                }
+            }
+        }
+        $comments = 0;
+        foreach ($posts as $p) {
+            if (! in_array($p->network, ['Facebook', 'Instagram', 'YouTube', 'LinkedIn'])) {
+                continue;
+            }
+            if (in_array($p->network, ['Facebook', 'Instagram']) && ! $allowed) {
+                continue;
+            }
+            if ($work('comments:'.$p->id, 900, function () use ($p, $box, $id) {
+                if ($p->network === 'LinkedIn') {
+                    (new LinkedChannel($id))->comments($p, $box);
+
+                    return true;
+                }
+
+                return preg_match('/^\d+ entradas nuevas/', $box->pull($p->network, 'Comentario', $p->id));
+            })) {
+                $comments++;
+            }
+            if ($comments >= 2 || microtime(true) - $start > 19) {
+                break;
+            }
+        }
+        if ($stats) {
+            foreach (['Facebook', 'Instagram', 'YouTube'] as $net) {
+                if ($work('audience:'.$day->toDateString().$net, 21600, fn () => $box->audience($net))) {
+                    break;
+                }
+            }
+        }
+        Cache::put($prefix.'last', time(), 86400);
+        DB::table('cs_centro')->where('brand_id',$id)->where('kind','linkedin')->where('code','pending')->where('updated_at','<',now()->subMinutes(15))->delete();
+    }
+}

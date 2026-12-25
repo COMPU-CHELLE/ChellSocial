@@ -46,3 +46,4 @@
 @endforeach</section>
 @endif
 @include('agenda-estados')
+@include('tiktok-revision')

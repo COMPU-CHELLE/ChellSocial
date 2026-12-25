@@ -361,7 +361,11 @@ class PlannerController extends Controller
             $prefs = null;
             if ($live) {
                 $video = in_array($p->network, VideoService::NETWORKS);
-                if ($video) {
+                if ($p->network==='LinkedIn'){
+                    $ln=(new \App\Services\LinkedChannel($brand))->active();
+                    if(!$ln||$ln['expires']<=time()||!$r->boolean('linkedin'))return back()->withErrors(['action'=>'Verifica el destino y confirma la publicación pública en LinkedIn.']);
+                    $dest=$ln['account'];$prefs=['linkedin'=>true,'revision'=>$v['revision']];
+                } elseif ($video) {
                     $channel = VideoService::channel($brand, $p->network);
                     $dest = $channel?->account;
                     $options = json_decode($channel?->options ?? '{}', true);

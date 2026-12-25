@@ -1,6 +1,6 @@
 @php($options=json_decode($channel->options,true))
 <h3>Visibilidad y consentimiento</h3>
-<label>Privacidad<select name="privacy"><option value="">Elige una opción</option>@foreach($options['privacy_level_options'] as $value)<option value="{{$value}}">{{$value}}</option>@endforeach</select></label>
+<label>Privacidad<select name="privacy"><option value="">Elige una opción</option>@foreach($options['privacy_level_options'] as $value)<option value="{{$value}}">{{['SELF_ONLY'=>'Solo yo','PUBLIC_TO_EVERYONE'=>'Todo el mundo','MUTUAL_FOLLOW_FRIENDS'=>'Amigos mutuos','FOLLOWER_OF_CREATOR'=>'Seguidores','public'=>'Público','private'=>'Privado','unlisted'=>'Oculto'][$value]??$value}}</option>@endforeach</select></label>
 @if($edit->network==='YouTube')
 <label>¿El contenido está dirigido a niños?<select name="kids"><option value="">Selecciona</option><option value="no">No</option><option value="yes">Sí</option></select></label>
 @else

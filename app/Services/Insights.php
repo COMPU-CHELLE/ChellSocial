@@ -14,7 +14,9 @@ class Insights
             return false;
         }
         $id = $p->remote_id;
-        if (in_array($p->network, VideoService::NETWORKS)) {
+        if($p->network==='LinkedIn'){
+            $values=(new LinkedChannel($p->brand_id))->measure($p);
+        }elseif (in_array($p->network, VideoService::NETWORKS)) {
             $c = VideoService::channel($p->brand_id, $p->network);
             if (! $c || $c->account !== $p->destination) {
                 return false;
@@ -33,7 +35,8 @@ class Insights
                 return false;
             }
             $ig = $p->network === 'Instagram';
-            $stats = (new MetaPublisher)->client(SocialKeys::pageToken($page,$p->network))->get($id, ['fields' => $ig ? 'like_count,comments_count' : 'reactions.limit(0).summary(true),comments.limit(0).summary(true),shares'])->json();
+            $client=$ig?(new MetaPublisher)->client(SocialKeys::pageToken($page,$p->network)):(new Bandeja($p->brand_id))->client($page,'Facebook');
+            $stats = $client->timeout(6)->get($id, ['fields' => $ig ? 'like_count,comments_count' : 'reactions.limit(0).summary(true),comments.limit(0).summary(true),shares'])->json();
             $values = $ig ? ['likes' => $stats['like_count'] ?? null, 'comments' => $stats['comments_count'] ?? null] : ['likes' => data_get($stats, 'reactions.summary.total_count'), 'comments' => data_get($stats, 'comments.summary.total_count'), 'shares' => data_get($stats, 'shares.count')];
         }
         $values = array_filter($values, 'is_numeric');
@@ -41,7 +44,7 @@ class Insights
             return false;
         }
         $values['checked'] = now(BrandClock::zone($p->brand_id))->format('Y-m-d H:i');
-        DB::table('social_posts')->where('id', $p->id)->update(['metrics' => json_encode($values)]);
+        DB::table('social_posts')->where('id', $p->id)->update(['metrics' => json_encode($values+(json_decode($p->metrics??'{}',true)?:[]))]);
 
         return true;
     }

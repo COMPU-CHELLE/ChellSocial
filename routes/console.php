@@ -179,13 +179,6 @@ Artisan::command('chell:metricas {brand?}', function (Insights $metrics) {
     }
     $this->info("Actualizadas $n de $total publicaciones.");
 });
-Schedule::call(function () {
-    foreach (DB::table('brands')->where('suspended', false)->pluck('id') as $brand) {
-        if (now(BrandClock::zone($brand))->format('H:i') === '06:30') {
-            Artisan::call('chell:metricas', ['brand' => $brand]);
-        }
-    }
-})->name('chell:mediciones-locales')->everyMinute()->when(fn () => config('studio.stats'))->withoutOverlapping();
 Artisan::command('chell:estado', function () {
     $this->line('ChellSocial 1.2 · diagnóstico sin envíos');
     $this->line('Base activa: '.DB::connection()->getDriverName());
@@ -294,3 +287,11 @@ Artisan::command('chell:revisar {brand=1}', function (MetaPublisher $meta) {
 
     return $issues ? 1 : 0;
 })->purpose('Validar archivos y cola sin acceder a redes ni mostrar secretos');
+
+\Illuminate\Support\Facades\Schedule::call(function(){
+ foreach(DB::table('brands')->where('suspended',false)->pluck('id') as $id){
+ try{(new \App\Services\Centro($id))->snapshot();}catch(\Throwable $e){report($e);}
+ }
+})->name('centro-historial')->dailyAt('12:17')->withoutOverlapping(60);
+
+Schedule::call(fn()=>\App\Services\ChellSync::run())->name('chell:sincronizar')->everyMinute()->withoutOverlapping(5);

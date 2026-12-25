@@ -23,12 +23,13 @@ class FacebookController extends Controller
         $keys=$this->guard($brand);
         $page = $r->validate(['page' => 'required|digits_between:1,30'])['page'];
         $state = Str::random(48);
-        $r->session()->put('facebook.oauth', ['brand' => $brand, 'page' => $page, 'user' => auth()->id(), 'until' => time() + 600, 'state' => $state]);
+        $r->session()->put('facebook.oauth', ['inbox'=>$r->boolean('inbox'),'brand' => $brand, 'page' => $page, 'user' => auth()->id(), 'until' => time() + 600, 'state' => $state]);
         $params = ['client_id' => $keys['id'], 'redirect_uri' => rtrim(config('app.url'),'/').'/facebook/regreso', 'response_type' => 'code', 'state' => $state];
         if ($keys['config']) {
             $params['config_id'] = $keys['config'];
         } else {
             $params['scope'] = 'pages_show_list,pages_manage_posts,pages_read_engagement,instagram_basic,instagram_content_publish';
+            if($r->boolean('inbox'))$params['scope']='pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_engagement,pages_messaging,instagram_basic,instagram_manage_comments,instagram_manage_messages';
         }
 
         return redirect()->away('https://www.facebook.com/'.config('delivery.version').'/dialog/oauth?'.http_build_query($params));
@@ -54,6 +55,12 @@ class FacebookController extends Controller
             $pageToken = $meta->client($token)->get($page, ['fields' => 'id,name,access_token'])->json('access_token');
             if (! $pageToken) {
                 throw new \RuntimeException;
+            }
+            if(!empty($job['inbox'])){
+                $current=DB::table('meta_pages')->where('brand_id',$brand)->first();
+                if(!$current||$current->page!==$page||$meta->client($pageToken)->get('me',['fields'=>'id'])->json('id')!==$page)throw new \RuntimeException;
+                (new \App\Services\Centro($brand))->put('auth','meta',['page'=>$page,'token'=>$pageToken]);
+                return redirect("/empresa/$brand/centro/bandeja")->with('notice','Conexión de bandeja guardada. Consulta los canales para comprobar sus permisos.');
             }
             DB::transaction(function () use ($brand, $page, $meta, $pageToken) {
                 $old = DB::table('meta_pages')->where('brand_id', $brand)->lockForUpdate()->first();
