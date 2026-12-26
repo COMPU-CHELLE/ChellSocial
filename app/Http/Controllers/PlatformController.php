@@ -34,7 +34,7 @@ class PlatformController extends Controller
                     Platform::put('access', ['open' => (bool) $v['open'], 'days' => (int) $v['days']]);
                     break;
                 case 'plan':
-                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'price'=>'nullable|integer|min:0|max:999999999','mb'=>'nullable|integer|min:0|max:1000000','off'=>'nullable|array','off.*'=>'in:crm,bandeja,informes,analisis','requests'=>'nullable|integer|between:0,1000000','seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
+                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'price'=>'nullable|integer|min:0|max:999999999','mb'=>'nullable|integer|min:0|max:1000000','off'=>'nullable|array','off.*'=>'in:crm,bandeja,informes,analisis,campana','requests'=>'nullable|integer|between:0,1000000','seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
                     Platform::put('plan.'.$v['plan'], ['price'=>$v['price']??null,'mb'=>(int)($v['mb']??0),'off'=>$v['off']??[],'requests'=>(int)($v['requests']??0),'ai'=>$r->boolean('ai'),'seats' => (int) $v['seats'], 'channels' => (int) $v['channels']]);
                     break;
                 case 'member':

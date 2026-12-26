@@ -374,3 +374,5 @@ Artisan::command('chell:revisar-paquete {base}',function(){
 
 \Illuminate\Support\Facades\Schedule::call(fn()=>\App\Services\Archive33::automatic())
     ->name('archivo-comercial')->timezone('America/Bogota')->dailyAt('03:15')->withoutOverlapping(30);
+
+Schedule::call(fn()=>\App\Services\Auto103::run())->name('chell-copias-diarias')->dailyAt('02:20')->timezone('America/Bogota')->withoutOverlapping(180);

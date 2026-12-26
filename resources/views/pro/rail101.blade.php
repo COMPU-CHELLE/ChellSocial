@@ -12,8 +12,9 @@ $icons101=[
 <a href="/soporte" class="logo"><i>C</i><span>ChellSocial</span></a>
 @foreach(['overview'=>'Resumen','companies'=>'Empresas','users'=>'Usuarios','crm'=>'CRM comercial','activity'=>'Actividad','admin'=>'Administración'] as $item101=>$name101)
 @if($item101==='overview'||$item101==='activity')<small>{{$item101==='overview'?'NEGOCIO':'PLATAFORMA'}}</small>@endif
-<a title="{{$name101}}" href="/soporte?page={{$item101}}" class="{{($page??'admin')===$item101?'active':''}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="{{$icons101[$item101]}}"/></svg><span>{{$name101}}</span></a>
+<a title="{{$name101}}" href="/soporte?page={{$item101}}" class="{{!request()->is('ayuda')&&($page??'admin')===$item101?'active':''}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="{{$icons101[$item101]}}"/></svg><span>{{$name101}}</span></a>
 @endforeach
+<a href="/ayuda" class="{{request()->is('ayuda')?'active':''}}" title="Tickets">◉ <span>Tickets {{DB::table("cs_centro")->where("kind","toSupport105")->count()?:""}}</span></a>
 <div class="grow"></div>
 <a href="/soporte?page=admin&section=access" title="Accesos"><i class="avatar">{{mb_substr(auth()->user()->name,0,1)}}</i><span>{{auth()->user()->name}}<br><small>Soporte</small></span></a>
 </nav>

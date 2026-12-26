@@ -78,9 +78,18 @@ body.workspace main .picker102 input[type=file]{position:absolute;inset:0;opacit
 document.addEventListener('DOMContentLoaded',()=>{
 const buttons=[...document.querySelectorAll('button[data-show]')],panels=[...document.querySelectorAll('[data-pane]')];
 if(!buttons.length)return;
+const memory=document.querySelector('[data-admin-memory]')?.dataset.adminMemory;
+function lastPane(){try{return memory?sessionStorage.getItem(memory):null}catch{return null}}
 function render(){
-const u=new URL(location.href),hash=document.getElementById(u.hash.slice(1)),key=hash?.closest('[data-pane]')?.dataset.pane||u.searchParams.get('section')||(u.searchParams.has('company')?'billing':u.searchParams.has('historial')?'updates':null);
+const u=new URL(location.href),hash=document.getElementById(u.hash.slice(1)),key=hash?.closest('[data-pane]')?.dataset.pane||u.searchParams.get('section')||(u.searchParams.has('historial')?'updates':u.searchParams.has('company')?'billing':lastPane());
 const active=buttons.find(b=>b.dataset.show===key)||buttons[0];
+if(memory){
+ try{sessionStorage.setItem(memory,active.dataset.show)}catch{}
+ if(u.searchParams.get('section')!==active.dataset.show){
+   u.searchParams.set('section',active.dataset.show);
+   history.replaceState(history.state,'',u);
+ }
+}
 panels.forEach(p=>p.hidden=p.dataset.pane!==active.dataset.show);
 buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===active)));
 if(hash)hash.scrollIntoView({block:'nearest'});

@@ -59,7 +59,7 @@ class Suite27Test extends TestCase
     {
         $c=new Workspace27(1);
         $c->put('audience',$c->today()->toDateString().'|Instagram',17);
-        $this->get('/empresa/1')->assertOk()->assertSee('Instagram · 17')->assertSee('ChellSocial 1.02');
+        $this->get('/empresa/1')->assertOk()->assertSee('Instagram · 17')->assertSee('ChellSocial 1.05');
         $this->get('/empresa/1?new=1')->assertOk()->assertSee('previewNetworks27');
         $this->get('/empresa/1?page=admin')->assertOk()->assertSee('Resumen global');
         $this->get('/empresa/1/pro/crm')->assertOk()->assertSee('Venta adicional estimada');

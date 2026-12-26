@@ -8,9 +8,11 @@
 </style>
 <details open id="tablero" class="box"><summary>Tablero comercial · {{$visible->count()}}</summary>
 <small>Arrastra una ficha a otra columna o elige una etapa y pulsa Mover. Se muestran las primeras 12 fichas por etapa.</small>
+@php($closed103=$visible->whereIn("stage",["Ganado","Perdido"])->count())
+@if($closed103)<p>Conversión de oportunidades cerradas · {{round(100*$visible->where("stage","Ganado")->count()/$closed103,1)}} % de {{$closed103}}</p>@endif
 <div id="dealBoard">
 @foreach($stages as $stage)
-<section data-stage="{{$stage}}"><b>{{$stage}}</b>
+<section data-stage="{{$stage}}"><b>{{$stage}} · {{$visible->where("stage",$stage)->count()}}</b>
 @foreach($visible->where('stage',$stage)->take(12) as $id=>$lead)
 <form class="box" draggable="true" method="post" action="{{$base}}/pro/crm">@csrf
 <input type="hidden" name="action" value="stage"><input type="hidden" name="code" value="{{$id}}"><input type="hidden" name="prior" value="{{$stage}}">

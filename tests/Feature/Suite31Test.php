@@ -53,7 +53,7 @@ class Suite31Test extends TestCase
         $job['state']='Instalada';
         Platform::put('release.status',$job);
         $this->get('/empresa/2')->assertDontSee('Tu aplicación se ha actualizado');
-        $job['version']='4.2';
+        $job['version']='4.5';
         Platform::put('release.status',$job);
         $this->get('/empresa/2')->assertSee('Tu aplicación se ha actualizado')->assertSee('Consultar versión y detalles');
         $this->get('/soporte')->assertForbidden();

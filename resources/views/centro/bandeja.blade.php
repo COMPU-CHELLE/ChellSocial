@@ -46,6 +46,7 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 @endforeach
 </div>
 @include('centro.attention')
+<label>Buscar entre las conversaciones visibles<input type="search" placeholder="Nombre o mensaje" oninput="document.querySelectorAll('#csList .csLine').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')" id="filter103"></label>
 <div class="chat">
 <section class="box scroll" data-csp="a.csLine" id="csList" aria-label="Conversaciones">
 @forelse($threads as $k=>$t)
@@ -129,7 +130,7 @@ function update(id,source){
  const current=get(id),fresh=source.getElementById(id);
  if(!current||!fresh||current.innerHTML===fresh.innerHTML)return;
  const top=current.scrollTop, bottom=current.scrollHeight-current.clientHeight-top<55;
- current.replaceChildren(...fresh.childNodes);
+ current.replaceChildren(...fresh.childNodes);if(id==='csList')get('filter103')?.dispatchEvent(new Event('input'));
  current.scrollTop=id==='dialogue'&&bottom?current.scrollHeight:top;
 }
 async function sync(){

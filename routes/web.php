@@ -30,6 +30,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/cuenta/{mode}', [Account::class, 'submit'])->middleware('throttle:6,1');
 });
 Route::middleware('auth')->group(function () {
+    Route::get("/adjunto/{brand}/{key}",[\App\Services\Desk103::class,"download"])->whereNumber("brand")->whereUuid("key");
+    Route::get("/ayuda",[\App\Services\Desk103::class,"index"]);
+    Route::post("/ayuda/{brand}",[\App\Services\Desk103::class,"save"])->whereNumber("brand")->middleware("throttle:15,1");
+    Route::get("/recibo/{brand}/{receipt}",[\App\Services\Desk103::class,"receipt"])->whereNumber("brand")->whereUuid("receipt");
     Route::post('/plataforma/{action}',[\App\Http\Controllers\PlatformController::class,'save'])->middleware('throttle:30,1');
     Route::post('/facebook/elegir',[FacebookController::class,'choose'])->middleware('throttle:15,1');
     Route::post('/empresa/{brand}/quitar-meta',[FacebookController::class,'unlink'])->whereNumber('brand');
@@ -168,3 +172,13 @@ Route::post('/soporte/verificar/archivos',function(){
 
 Route::post('/soporte/pagos/registrar',[\App\Services\Launch::class,'payment'])->middleware(['auth',\App\Services\Factor31::class,'throttle:12,1']);
 Route::post('/cuenta/sesiones/cerrar',[\App\Services\Launch::class,'close'])->middleware(['auth',\App\Services\Factor31::class,'throttle:5,1']);
+
+Route::post('/soporte/copias-diarias',function(\Illuminate\Http\Request $r){
+    abort_unless(\App\Services\Access28::support(),403);
+    $v=$r->validate(['current_password'=>'required|current_password','keep'=>'required|integer|in:0,3,7,14,30']);
+    \App\Services\Platform::put('auto103',['keep'=>(int)$v['keep']]);
+    return back()->with('notice','Preferencia de copias guardada.');
+})->middleware(['auth',\App\Services\Factor31::class,'throttle:3,1,auto103']);
+
+Route::post('/soporte/cartera/{brand}',[\App\Services\Ledger105::class,'create'])
+    ->whereNumber('brand')->middleware(['auth',\App\Services\Factor31::class,'throttle:12,1,ledger105']);

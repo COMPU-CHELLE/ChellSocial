@@ -33,6 +33,7 @@ $can101=$write&&$mayCompose29&&($b->role==='Admin'||!in_array('agenda',(new App\
 <article class="box"><div class="row"><h2 class="grow">{{$item101['name']}}</h2><b>{{$list101->count()}} publicaciones</b></div>
 @if(!empty($item101['goal']))<p>{{$item101['goal']}}</p>@endif
 <p>{{$item101['start']}} — {{$item101['end']}} · {{implode(' · ',$item101['channels'])}}</p>
+@include("pro.copy103")
 <details><summary>Ver publicaciones</summary>
 @foreach($list101 as $piece101)
 <a class="row line" href="{{$base}}?page=agenda&day={{substr($piece101->slot,0,10)}}&view=dia{{$can101&&!$piece101->delivery?'&edit='.$piece101->id:''}}"><span>{{$piece101->slot}} · {{$piece101->network}}</span><span class="grow">{{Str::limit($piece101->body,64)}}</span><b>{{$piece101->delivery?:$piece101->state}}</b></a>

@@ -362,6 +362,7 @@ class PlannerController extends Controller
         abort_unless($path, 500);
         DB::table('brand_files')->insert(['brand_id' => $brand, 'name' => mb_substr($f->getClientOriginalName(), 0, 160), 'path' => $path, 'video' => str_starts_with($f->getMimeType(), 'video/'), 'created_at' => now(), 'updated_at' => now()]);
 
+        if($r->expectsJson())return response()->json(['saved'=>true]);
         return back()->with('notice', 'Archivo guardado en la biblioteca.');
     }
 
@@ -564,7 +565,7 @@ class PlannerController extends Controller
                     $ids[]=DB::table('social_posts')->insertGetId(['brand_id'=>$brand,'network'=>$net,'body'=>$body,'slot'=>$slot,'state'=>'Borrador','created_at'=>now(),'updated_at'=>now()]);
                 }
             }
-            unset($data['body']);
+            // Keep the template for future draft copies.
             (new \App\Services\Centro($brand))->put('campaign101',(string)\Illuminate\Support\Str::uuid(),$data+['ids'=>$ids,'end'=>$date->toDateString()]);
             return redirect("/empresa/$brand?page=campana")->with('notice',count($ids).' borradores creados. Sin envíos.');
         });

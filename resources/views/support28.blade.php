@@ -13,6 +13,7 @@
 @include('pro.audit29')
 @elseif($page==='overview')
 @include('pro.owner30')
+@include("pro.money103")
 <form class="box row"><label class="grow">Consultar empresa<select name="company" onchange="this.form.submit()"><option value="">Todas las empresas</option>
 @foreach($companies as $co)<option value="{{$co->id}}" @selected($co->id===$id)>{{$co->name}}</option>@endforeach
 </select></label><button>Consultar</button></form>
@@ -26,7 +27,7 @@
 @include('pro.global27')
 @endif
 @elseif($page==='admin')
-<div class="bar101" aria-label="Secciones">
+<div class="bar101" aria-label="Secciones" data-admin-memory="cs.admin.{{auth()->id()}}">
 <button type="button" data-show="access">Accesos</button><button type="button" data-show="security">Seguridad</button><button type="button" data-show="updates">Actualizaciones</button><button type="button" data-show="mail">Correo e IA</button><button type="button" data-show="apps">Integraciones</button><button type="button" data-show="plans">Planes</button><button type="button" data-show="billing">Suscripciones</button><button type="button" data-show="diag">Diagnóstico</button></div>
 <section class="module101" data-pane="access">
 @include('pro.sessions100')

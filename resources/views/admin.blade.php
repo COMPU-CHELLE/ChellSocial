@@ -7,7 +7,7 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 @endphp
 <style>
 .cs-admin{display:grid;gap:16px}.cs-admin summary{cursor:pointer;font-weight:700;padding:10px 0}.cs-admin .row{align-items:end;gap:12px;flex-wrap:wrap}.cs-admin label{min-width:120px;flex:1}.cs-admin input,.cs-admin select{width:100%;min-width:0}.cs-admin details{border-top:1px solid #8695ad38;padding:8px 0}.cs-admin small{display:block;margin:.5rem 0}.cs-admin code{overflow-wrap:anywhere}.cs-admin form{margin:12px 0}
-</style>
+.cs-admin .filter104 :is(button,a.btn){display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;box-sizing:border-box;height:42px;padding:0 18px;margin:0}</style>
 <div class="cs-admin">
 @isset($b)
 @include("pro.global27")
@@ -18,11 +18,11 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 
 </section>
 <section class="module101" data-pane="access">
-<article class="box"><h2>Configuración general · ChellSocial 1.02</h2>
+<article class="box"><h2>Configuración general · ChellSocial 1.05</h2>
 @isset($b)
 <p><a href="#correo21">Correo e IA</a> · <a href="#global21">Aplicaciones</a> · <a href="{{$base}}?page=marca">Marca</a> · <a href="{{$base}}/pro/salud">Salud</a> · <a href="{{$base}}?page=perfil">Mi perfil</a></p>
 @endisset
-<details><summary>Historial de versiones</summary><p>1.02 · Ajustes de campañas y multimedia</p><p>1.01 · Paneles y campañas configurables</p><p>1.00 · Cobros manuales, sesiones, CRM y planificación</p><p>3.1 · Seguridad de paquetes, segundo factor y avisos de actualización.</p><p>3.0 · Cuentas independientes, diagnóstico, copias cifradas y papelera multimedia.</p><p>2.9 · Renovaciones, actividad, separación de cuentas y restauración de código.</p><p>2.8 · Soporte, empresas, oportunidades y visibilidad por usuario.</p><p>2.7 · Tendencias, proyección comercial, preferencias y organización por empresa.</p><p>2.6 · Carpeta permanente de paquetes e historial paginado.</p><p>2.5 · Novedades, progreso y actualización automática del estado.</p><p>2.4 · Control de entregas e historial de instalaciones.</p><p>2.3 · Rendimiento por red, papelera, planes, multimedia y actualizaciones.</p><p>2.2 · Respuestas públicas de YouTube, filtros, prueba SMTP y registro de permisos.</p><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
+<details><summary>Historial de versiones</summary><p>1.05 · Cartera y tickets</p><p>1.04 · Navegación y tickets</p><p>1.03 · Mesa de ayuda, cobros y multimedia</p><p>1.02 · Ajustes de campañas y multimedia</p><p>1.01 · Paneles y campañas configurables</p><p>1.00 · Cobros manuales, sesiones, CRM y planificación</p><p>3.1 · Seguridad de paquetes, segundo factor y avisos de actualización.</p><p>3.0 · Cuentas independientes, diagnóstico, copias cifradas y papelera multimedia.</p><p>2.9 · Renovaciones, actividad, separación de cuentas y restauración de código.</p><p>2.8 · Soporte, empresas, oportunidades y visibilidad por usuario.</p><p>2.7 · Tendencias, proyección comercial, preferencias y organización por empresa.</p><p>2.6 · Carpeta permanente de paquetes e historial paginado.</p><p>2.5 · Novedades, progreso y actualización automática del estado.</p><p>2.4 · Control de entregas e historial de instalaciones.</p><p>2.3 · Rendimiento por red, papelera, planes, multimedia y actualizaciones.</p><p>2.2 · Respuestas públicas de YouTube, filtros, prueba SMTP y registro de permisos.</p><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
 <article class="box"><h2>Plataforma · {{$managed->total()}} empresas · {{DB::table('users')->count()}} usuarios</h2>
 <form method="post" class="row" action="/plataforma/access">@csrf
 <label>Registro de empresas<select name="open"><option value="0">Cerrado</option><option value="1" @selected($open)>Abierto</option></select></label>
@@ -70,7 +70,7 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 <label>Solicitudes IA al mes · 0 sin límite<input type="number" min="0" max="1000000" name="requests" value="{{$limits['requests']??0}}"></label>
 <label>Redes<input type="number" name="channels"  min="0" max="5" required value="{{$limits['channels']}}"></label>
 <details><summary>Restringir módulos del plan</summary>
-@foreach(['crm','bandeja','informes','analisis'] as $mod100)
+@foreach(['crm','bandeja','informes','analisis','campana'] as $mod100)
 <label><input style="width:auto" name="off[]" value="{{$mod100}}" type="checkbox" @checked(in_array($mod100,$limits['off']??[]))> Desactivar {{$mod100}}</label>
 @endforeach
 </details><button>Guardar límites</button></form>
@@ -78,10 +78,10 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 
 </section>
 <section class="module101" data-pane="billing">
-<article class="box"><h2>Empresas y suscripciones</h2><p>Control manual de vigencias y suspensión. Sin cobros automáticos.</p>
-<form class="row"><input type="hidden" name="page" value="admin"><input type="hidden" name="section" value="billing">
+<article class="box"><h2>Empresas y suscripciones</h2><p>Cartera y renovaciones por empresa. Los pagos se registran manualmente.</p>
+<form class="row filter104"><input type="hidden" name="page" value="admin"><input type="hidden" name="section" value="billing">
 <label>Buscar empresa<input name="empresaQ" value="{{request('empresaQ')}}"></label><label>Plan<select name="tier"><option value="">Todos</option>@foreach($plans as $tier)<option @selected(request('tier')===$tier)>{{$tier}}</option>@endforeach</select></label>
-<label>Estado<select name="situation"><option value="">Todos</option><option value="paused" @selected(request('situation')==='paused')>Suspendidas</option><option value="soon" @selected(request('situation')==='soon')>Vencen en 7 días</option></select></label><button>Filtrar</button><a href="{{url()->current()}}?page=admin">Limpiar</a></form>
+<label>Estado<select name="situation"><option value="">Todos</option><option value="paused" @selected(request('situation')==='paused')>Suspendidas</option><option value="soon" @selected(request('situation')==='soon')>Vencen en 7 días</option></select></label><button>Filtrar</button><a class="btn soft" href="{{url()->current()}}?page=admin&amp;section=billing">Limpiar</a></form>
 <small>En el plan Prueba, una vigencia vacía aplica los días de prueba configurados a partir de hoy. Los precios son informativos.</small>
 @foreach($managed as $company)
 @php($terms=App\Services\Platform::limits($company->plan))

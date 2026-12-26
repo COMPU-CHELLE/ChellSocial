@@ -22,10 +22,10 @@ body .entry[hidden],.person22[hidden]{display:none!important}
 </head>
 <body @if(isset($details['color'])) style="--brand:{{$details['color']}}" @endif><script>try{const a=localStorage.getItem('csAccent22');if(/^#[0-9a-f]{6}$/i.test(a||'')){document.body.style.setProperty('--brand',a);document.body.style.setProperty('--accent','color-mix(in srgb,var(--brand) 65%,var(--ink))')}document.body.classList.toggle('dark',localStorage.chell==='dark')}catch{}</script>
 @isset($b) @include("navigation") @else
-@if(request()->is('soporte','soporte/archivo') && auth()->check())
+@if((request()->is('soporte','soporte/archivo') || (request()->is('ayuda') && App\Services\Access28::support())) && auth()->check())
 @include('pro.rail101')
 @endif
-<header>@if(request()->is('soporte','soporte/archivo'))<button class="soft" aria-label="Menú" onclick="document.body.classList.toggle('fold')">☰</button>@endif<a class="logo"  href="/dashboard"><i>C</i>ChellSocial</a><span class="grow"></span>
+<header>@if((request()->is('soporte','soporte/archivo') || (request()->is('ayuda') && App\Services\Access28::support())))<button class="soft" aria-label="Menú" onclick="document.body.classList.toggle('fold')">☰</button>@endif<a class="logo"  href="/dashboard"><i>C</i>ChellSocial</a><span class="grow"></span>
 <button class="soft" onclick="localStorage.chell=document.body.classList.toggle('dark')?'dark':'light'" title="Cambiar tema">◐ Tema</button>
 @auth <span>{{auth()->user()->name}}</span> <form method="post" action="/salir">@csrf<button class="soft">Salir</button></form> @endauth
 </header> @endisset <main>

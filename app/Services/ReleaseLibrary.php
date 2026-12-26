@@ -10,7 +10,7 @@ use ZipArchive;
 
 final class ReleaseLibrary
 {
-    const VERSION = '4.2';
+    const VERSION = '4.5';
 
     public static function folder(): string
     {

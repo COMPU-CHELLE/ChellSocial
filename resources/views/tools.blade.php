@@ -45,8 +45,9 @@
 
 </section>
 <section class="module101" data-pane="library">
-@if($write)<form class="box row" enctype="multipart/form-data" method="post" action="{{$base}}/upload">@csrf<label class="grow">Imagen o video · hasta 20 MB
+@if($write)<form id="upload103" class="box row" enctype="multipart/form-data" method="post" action="{{$base}}/upload">@csrf<label class="grow">Imagen o video · hasta 20 MB
 <span class="picker102"><input type="file" required name="file" aria-label="Seleccionar archivo" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onchange="this.nextElementSibling.nextElementSibling.textContent=this.files[0]?.name||'Ningún archivo seleccionado'"><b>Seleccionar archivo</b><span aria-live="polite">Ningún archivo seleccionado</span></span></label><button>Subir archivo</button></form>@endif
+@if($write) @include("pro.upload103") @endif
 <h2>Biblioteca privada · {{count($files)}} resultados</h2>
 
 <form class="box row"><input type="hidden" name="page" value="archivos">
@@ -58,7 +59,7 @@
 @php($library23=new Illuminate\Pagination\LengthAwarePaginator($files->forPage(max(1,request()->integer('pg')),12),$files->count(),12,max(1,request()->integer('pg')),['path'=>url()->current(),'pageName'=>'pg']))
 @php($library23->withQueryString())
 <div class="gallery">@forelse($library23 as $f)<article class="box">
-@if($f->video)<video controls preload="metadata" src="{{$base}}/file/{{$f->id}}"></video>@else<a href="{{$base}}/file/{{$f->id}}" target="_blank"><img src="{{$base}}/file/{{$f->id}}" alt="{{$f->name}}"></a>@endif
+@if($f->video)<video controls preload="metadata" src="{{$base}}/file/{{$f->id}}#t=0.1"></video>@else<a href="{{$base}}/file/{{$f->id}}" target="_blank"><img src="{{$base}}/file/{{$f->id}}" alt="{{$f->name}}"></a>@endif
 <p>{{$f->name}}</p><small>{{$folders27->get($f->id)?:'Sin carpeta'}}</small>
 @if($write)
 <details><summary>Organizar</summary><form method="post" action="{{$base}}/preferencias/folder">@csrf

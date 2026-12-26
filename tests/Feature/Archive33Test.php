@@ -17,7 +17,7 @@ class Archive33Test extends \Tests\TestCase
         $old=storage_path();
         app()->useStoragePath($tmp);
         try{
-            Platform::put('release.status',['state'=>'Instalada','version'=>'4.2','from'=>'3.2']);
+            Platform::put('release.status',['state'=>'Instalada','version'=>'4.5','from'=>'3.2']);
             $b='chellsuite31-respaldo-v1';
             mkdir($tmp.'/app/'.$b,0700,true);
             mkdir($tmp.'/app/chellsuite3.2-respaldo-v1');

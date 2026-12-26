@@ -9,6 +9,7 @@ $menu['salud']='Salud del sistema'; $menu['crm']='CRM comercial';
 if($b->role!=='Admin')unset($menu['salud']);
 if($b->role==='Lectura')unset($menu['crm']);
 $paths+=['salud'=>'M2 12h5l3-8 4 16 3-8h5','crm'=>'M4 21v-3a5 5 0 015-5h6a5 5 0 015 5v3M16 7a4 4 0 11-8 0 4 4 0 018 0'];
+foreach(App\Services\Platform::limits($b->plan??"Local")["off"]??[] as $disabled103)unset($menu[$disabled103]);
 $limited28=request()->attributes->get('limited28');
 if($limited28){
     unset($menu['inicio']);
@@ -31,6 +32,7 @@ if($limited28){
 <header><button class="soft" aria-label="Menú" onclick="localStorage.fold=document.body.classList.toggle('fold')?'1':'0'">☰</button>
 @if(!empty($details['logo']))<img alt="Logotipo de la empresa" width="34" height="34" style="width:34px;object-fit:contain;margin:0" src="{{$base}}/file/{{$details['logo']}}">@endif
 <strong>{{$b->name}}</strong><div class="grow"></div>
+@if($b->role==="Admin")<a class="soft" href="/ayuda">Ayuda {{(new App\Services\Centro($b->id))->query("toAdmin105")->count()?:""}}</a>@endif
 <button class="soft" title="Cambiar tema" onclick="localStorage.chell=document.body.classList.toggle('dark')?'dark':'light'">◐</button>
 @unless($limited28)
 <button class="soft" type="button" id="csBell" aria-label="Notificaciones" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-3 8h18c-1-2-3-3-3-8M10 21h4M12 2v1"/></svg><span>Avisos</span><b id="csTotal" aria-live="polite" hidden></b></button>

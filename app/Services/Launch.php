@@ -9,7 +9,7 @@ final class Launch
 {
     public static function label($v): string
     {
-        return match($v){'4.0'=>'1.00','4.1'=>'1.01','4.2'=>'1.02',default=>(string)$v};
+        return match($v){'4.0'=>'1.00','4.1'=>'1.01','4.2'=>'1.02','4.3'=>'1.03','4.4'=>'1.04','4.5'=>'1.05',default=>(string)$v};
     }
 
     public static function usage(int $brand,bool $reserve=false): array
@@ -35,21 +35,22 @@ final class Launch
         $v=$r->validate(['brand'=>'required|integer|exists:brands,id','method'=>'required|in:Efectivo,Transferencia',
             'amount'=>'required|integer|min:1|max:999999999999','ref'=>'nullable|required_if:method,Transferencia|string|max:80',
             'day'=>'required|date_format:Y-m-d|before_or_equal:'.now('America/Bogota')->toDateString(),
-            'until'=>'nullable|date_format:Y-m-d','receipt'=>'required|uuid','confirmed'=>'accepted']);
+            'until'=>'nullable|date_format:Y-m-d','charge'=>'nullable|uuid','receipt'=>'required|uuid','confirmed'=>'accepted']);
         $v['ref']=trim($v['ref']??'');
         $id=(int)$v['brand'];
-        return DB::transaction(function()use($v,$id){
+        return DB::transaction(function()use($v,$id,$r){
             $b=DB::table('brands')->where('id',$id)->lockForUpdate()->firstOrFail();
             $c=new Centro($id);
             $key=$v['method']==='Transferencia'?hash('sha256',mb_strtoupper($v['ref'])):$v['receipt'];
             if($c->query('payment100')->where('code',$key)->exists())
                 throw ValidationException::withMessages(['ref'=>'El pago ya se registró en esta empresa.']);
+            Ledger105::apply($c,$b,$v);
             if(!empty($v['until'])){
                 if($v['until']<now(BrandClock::zone($id))->toDateString() || ($b->paid_until && $v['until']<=$b->paid_until))
                     throw ValidationException::withMessages(['until'=>'Usa una fecha vigente posterior al vencimiento actual.']);
                 DB::table('brands')->where('id',$id)->update(['paid_until'=>$v['until']]);
             }
-            $c->put('payment100',$key,$v+['plan'=>$b->plan,'actor'=>auth()->user()->name,'previous'=>$b->paid_until,'at'=>time()]);
+            $c->put('payment100',$key,$v+['proof'=>Desk103::attachment($r,$c),'plan'=>$b->plan,'actor'=>auth()->user()->name,'previous'=>$b->paid_until,'at'=>time()]);
             (new Pro($id))->logEvent('activity','Pago registrado · '.$v['method'].' · '.$v['receipt']);
             return back()->with('notice','Pago registrado en '.$b->name.'.');
         });

@@ -13,7 +13,7 @@ $problem25=str_starts_with($state25,'Revisar');
 @endphp
 <section class="box" id="updates25" data-due="{{$job25['scheduled']??0}}" data-active="{{$busy25?'yes':'no'}}" aria-label="Centro de actualizaciones">
 <div class="u25head"><div class="u25icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></div>
-<div class="u25title"><small>Centro de actualizaciones · ChellSocial 1.02 · paquete 4.2</small>
+<div class="u25title"><small>Centro de actualizaciones · ChellSocial 1.05 · paquete 4.5</small>
 <h2>@if($busy25){{$waiting25?'Actualización programada':'Instalando actualización'}}@elseif($available25)Hay una actualización disponible @elseif($done25)Actualización instalada @elseif($panel25['notice'])Revisa el paquete @else Sin actualizaciones preparadas @endif</h2>
 @if($info25)<span>{{isset($info25['version'])?'Versión '.App\Services\Launch::label($info25['version']).' · ':''}}{{$info25['count']??0}} archivos</span>@endif
 </div>

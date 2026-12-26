@@ -61,6 +61,14 @@ final class Access28
             $plan=DB::table('brands')->where('id',$id)->value('plan');
             if($plan)abort_if(in_array($r->segment(4),Platform::limits($plan)['off']??[],true),403,'Módulo no disponible en tu plan.');
         }
+        if($r->segment(3)==="campanas" || (!$r->segment(3) && $r->input("page")==="campana")){
+            $plan=DB::table("brands")->where("id",$id)->value("plan");
+            abort_if(in_array("campana",Platform::limits($plan)["off"]??[],true),403);
+            if($r->segment(3)==="campanas" && $role!=="Admin") {
+                abort_if(in_array("campana",self::hidden($id),true),403);
+                Workspace27::check($id,"compose",$role);
+            }
+        }
         if($role==='Admin')return $next($r);
         $op=$r->segment(3);
         $rule=match($op){
