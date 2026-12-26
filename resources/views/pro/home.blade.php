@@ -6,7 +6,9 @@ $curr=$dash['current'];$prev=$dash['past'];$tot=$curr['total'];
 @endphp
 <div class="pro">
 <div class="proHead"><small>RESUMEN MENSUAL · {{$today->format('d/m/Y')}}</small><h1>{{$b->name}}</h1>@if(!empty($details['slogan']))<p>{{$details['slogan']}}</p>@endif Del 1 al {{$today->day}} de este mes frente al mes anterior completo. El guion indica datos pendientes.</div>
+<div class="row"><a class="soft" href="{{$base}}?page=envios&range=hoy">Entregas de hoy →</a><a href="{{$base}}?page=envios&range=hoy&bucket=local">Ver planificadas sin autorización</a></div>
 @include('pro.compare')
+@include('pro.trends27')
 <article class="box"><h2>Publicaciones confirmadas por día</h2>
 @php($peak=max([1,...array_column($curr['days'],'count')]))
 <div style="display:flex;gap:4px;overflow:auto;align-items:end">

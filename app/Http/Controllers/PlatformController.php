@@ -16,6 +16,7 @@ class PlatformController extends Controller
         abort_unless(auth()->id() === config('studio.superuser'), 403);
         try {
             switch ($action) {
+                case 'cancelrelease': return \App\Services\PanelRelease::cancel();
                 case 'release': return \App\Services\PanelRelease::queue($r);
                 case 'testmail':
                     abort_unless($r->boolean('confirm'),422);

@@ -44,6 +44,7 @@ class ProController extends Controller
             return Informe::download('xlsx', ['rows' => [], 'sheet' => [['Fecha local', 'Red', 'Texto'], [$day->addDay()->format('Y-m-d').' 09:00', 'Facebook', 'Ejemplo. Reemplaza esta fila antes de importar.']]], $b->name);
         }
         if ($r->isMethod('post')) {
+            if(in_array($tab,['move','copy','excel','crm'])) \App\Services\Workspace27::check($brand,$tab==='crm'?'crm':'agenda',$b->role);
             abort_unless($write, 403);
             try {
                 if (in_array($tab, ['move', 'copy', 'excel'])) {

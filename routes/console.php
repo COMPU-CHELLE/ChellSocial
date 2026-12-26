@@ -304,3 +304,18 @@ Schedule::call(function(){
 })->name('chell-resumen-mensual')->hourlyAt(24)->withoutOverlapping(60);
 
 Schedule::call(fn()=>\App\Services\PanelRelease::run())->name('chell:actualizacion')->everyMinute()->withoutOverlapping(12);
+
+\Illuminate\Support\Facades\Artisan::command('chell:soporte {email}',function(){
+    $mail=strtolower(trim($this->argument('email')));
+    if(!filter_var($mail,FILTER_VALIDATE_EMAIL)||\App\Models\User::where('email',$mail)->exists()){
+        $this->error('Usa un correo válido que no esté registrado.');
+        return 1;
+    }
+    $pass=$this->secret('Contraseña de Soporte (12 a 72 caracteres)');
+    if(strlen((string)$pass)<12||strlen($pass)>72||$pass!==$this->secret('Repite la contraseña')){
+        $this->error('Comprueba la longitud y la confirmación.');
+        return 1;
+    }
+    $u=\App\Models\User::create(['email'=>$mail,'name'=>'Soporte','password'=>$pass]);
+    $this->info('Cuenta creada sin privilegios. Para activar Soporte configura CHELL_SUPERADMIN_ID='.$u->id.' en .env y limpia la caché de configuración.');
+});

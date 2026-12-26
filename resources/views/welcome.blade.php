@@ -219,5 +219,5 @@
         @if (Route::has('login'))
             <div class="h-14.5 hidden lg:block"></div>
         @endif
-    </body>
+    <div style="text-align:center;padding:12px"><small>ChellSocial {{App\Services\ReleaseLibrary::VERSION}}</small></div></body>
 </html>

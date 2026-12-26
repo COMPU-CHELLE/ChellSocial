@@ -1,58 +1,43 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ChellSocial 2.8 · operación y versiones
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## Producción en Hostinger
 
-## About Laravel
+El ZIP de proyecto es una copia de código para desarrollo. En producción 2.7 usa solo ChellSocial-2.8.zip en actualizaciones junto a artisan, fuera de public_html. Respalda base, .env, código y storage. Comprueba que CHELL_SUPERADMIN_ID sea el ID correcto, revisa las cuentas con varias empresas y no inicies otra instalación en paralelo. Confirma desde Administración. Conserva el cron actual cada minuto. El paquete no ejecuta migraciones. Si usas caché de rutas o configuración, tras instalar ejecuta php artisan route:clear y php artisan config:clear. Comprueba /soporte y el historial.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Si necesitas revertir el código, conserva storage/app/chellsuite28-respaldo-v1. Extrae el paquete de actualización en privado junto a artisan sin mezclarlo con otra carpeta ChellSiguiente. Ejecuta php ChellSiguiente/instalar.php revertir y php artisan route:clear. La reversión conserva los datos, incluidas las cuentas creadas. Para restaurar datos utiliza tu respaldo.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Accesos
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- El superadministrador configurado pasa a Soporte. Puede abrir /soporte con resumen, selector de consulta, empresas, CRM de ventas de la plataforma y administración. El selector muestra datos agregados y no suplanta a los clientes. El CRM usa el correo de administración como identificador de una oportunidad. Crear la empresa requiere un correo nuevo y marca la venta como ganada. Para empresas ya creadas usa Gestionar. Cierra el registro público en Administración si todas las altas deben pasar por Soporte.
+- Para separar la cuenta operativa crea una nueva en la terminal privada con php artisan chell:soporte correo@dominio.com y sigue el aviso. Reemplaza CHELL_SUPERADMIN_ID en .env con el ID devuelto y ejecuta php artisan config:clear. Hay una sola cuenta global. La anterior conserva sus membresías locales. No cambies el ID durante instalaciones pendientes.
+- El administrador tiene una empresa fija. Si existen varias membresías, se prioriza el rol Admin y después el ID de empresa menor. Revisa esas asignaciones con Soporte. No se eliminan relaciones. Usa cuentas separadas para empresas distintas.
+- En Equipo, asigna Editor o Lectura y abre Visibilidad del usuario. Se ocultan grupos de módulos. Las restricciones de edición son adicionales. Si hay módulos ocultos se entra por Mi perfil, sin resumen ni campana. La visibilidad controla rutas y menús. Otros módulos autorizados pueden compartir indicadores o nombres de redes. Para usuarios nuevos configura el acceso antes de entregar las credenciales.
+- El administrador que recibe una cuenta nueva debe cambiar su contraseña en Mi perfil. No se fuerza automáticamente. No incluyas claves en Git.
 
-## Learning Laravel
+## Proyecto local
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+En una carpeta limpia con PHP 8.4, Composer, extensiones ZIP y PDO, ejecuta composer install. Copia .env.example a .env solo en instalaciones nuevas, configura una base local vacía y ejecuta php artisan key:generate, php artisan migrate y php artisan chell:soporte tu-correo. Ajusta el ID y ejecuta php artisan serve. Para MySQL Docker publicado en el host utiliza 127.0.0.1. En proyectos existentes conserva .env y APP_KEY. No conectes el cron local a producción. No se incluyen dependencias, sesiones, claves ni datos de producción.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Generar el siguiente paquete desde Git
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Primero compara la copia completa con develop en una rama aparte. Integra y prueba la versión 2.8 antes de etiquetarla. No uses la 2.3 como origen para un servidor 2.8. Guarda la carpeta tools en el repositorio desde la versión base.
 
-## Agentic Development
+Una sola vez, en el equipo de desarrollo con OpenSSL, genera una clave RSA privada protegida y exporta la pública. Ejemplo para Ubuntu o Git Bash.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+    openssl genpkey -algorithm RSA -aes-256-cbc -pkeyopt rsa_keygen_bits:3072 -out ~/chell-private.pem
+    chmod 600 ~/chell-private.pem
+    openssl pkey -in ~/chell-private.pem -pubout -out ~/releases-public.pem
 
-```bash
-composer require laravel/boost --dev
+Guarda la privada fuera del repositorio y del servidor. Copia solo releases-public.pem a storage/app/private/releases-public.pem en Hostinger. El servidor requiere PHP OpenSSL, ZIP y soporte de enlaces físicos en actualizaciones. La carga manual de confianza por Hostinger sigue disponible y no exige firma.
 
-php artisan boost:install
-```
+Cuando el commit de develop coincida con el código instalado crea una etiqueta local.
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+    git tag v2.8
 
-## Contributing
+Para la próxima versión cambia VERSION en app/Services/ReleaseLibrary.php y las etiquetas visibles y pruebas de versión. Haz commit de los cambios, ejecuta las pruebas en una base aislada y comprueba git status. Con el árbol limpio ejecuta desde la raíz, cambiando la nota por las novedades reales.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+    python3 tools/release.py v2.8 ~/chell-private.pem "Descripción de la mejora"
 
-## Code of Conduct
+En Windows puedes usar py -3 y la ruta de la clave. Requiere Python 3.9+, Git y OpenSSL en PATH. El programa compara la etiqueta con HEAD y firma el archivo localmente. No sube cambios a Git ni al servidor. Solo admite altas o modificaciones PHP en app, routes, resources/views y tests. Si hay eliminaciones, migraciones u otros archivos se detiene para que planifiques un despliegue completo. No uses el ZIP de código fuente de GitHub como paquete.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Sube ZIP y .zip.sig juntos desde Soporte → Administración. Verifica las notas y confirma la instalación por separado. Etiqueta el commit instalado solo tras comprobar el resultado. Los dos archivos de entrega quedan fuera del seguimiento de Git.

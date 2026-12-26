@@ -8,6 +8,7 @@ use App\Services\MetaPublisher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
+Route::middleware(\App\Services\Access28::class)->group(function(){
 // Página web pública de ChellSocial
 Route::view('/', 'chell.inicio');
 Route::view('/terminos', 'chell.terminos');
@@ -118,3 +119,13 @@ Route::middleware(['auth','throttle:15,1'])->group(function(){
  Route::post('/empresa/{brand}/invitar',[\App\Http\Controllers\Team21Controller::class,'invite'])->whereNumber('brand');
 });
 Route::match(['get','post'],'/invitacion/{key}',[\App\Http\Controllers\Team21Controller::class,'accept'])->middleware('throttle:12,1')->where('key','[a-zA-Z0-9]{60}');
+
+Route::post('/empresa/{brand}/preferencias/{section}',[Planner::class,'workspace'])
+    ->middleware(['auth','throttle:40,1'])->whereNumber('brand')->whereIn('section',['alerts','permissions','folder']);
+
+Route::middleware(['auth','throttle:30,1'])->group(function(){
+    Route::get('/soporte',[\App\Http\Controllers\Support28Controller::class,'index']);
+    Route::post('/soporte/{action}',[\App\Http\Controllers\Support28Controller::class,'save'])->whereIn('action',['upload','company','crm'])->middleware('throttle:6,1,support28');
+    Route::post('/empresa/{brand}/visibilidad',[\App\Http\Controllers\Support28Controller::class,'visibility'])->whereNumber('brand');
+});
+});

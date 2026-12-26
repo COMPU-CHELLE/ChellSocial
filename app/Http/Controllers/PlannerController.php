@@ -55,16 +55,41 @@ class PlannerController extends Controller
 
     public function home()
     {
-        $id = $this->brands()->value('brands.id');
+        if(\App\Services\Access28::support())return redirect('/soporte');
+        $id = \App\Services\Access28::company();
 
         return $id ? redirect()->route('brand', $id) : view('newbrand');
     }
 
     public function create(Request $r)
     {
+        abort_unless(\App\Services\Access28::support(),403);
         $r->validate(['company' => 'required|string|max:90']);
 
         return redirect()->route('brand', self::newBrand(auth()->id(), $r->company));
+    }
+
+    public function workspace(Request $r,int $brand,string $section)
+    {
+        $b=$this->access($brand,$section!=='alerts');
+        $c=new \App\Services\Workspace27($brand);
+        if($section==='alerts'){
+            $r->validate(['off'=>'sometimes|array','off.*'=>['string',Rule::in(array_keys($c::ALERTS))]]);
+            $c->put('mute27',(string)auth()->id(),array_values(array_unique($r->input('off',[]))));
+        }elseif($section==='permissions'){
+            abort_unless($b->role==='Admin',403);
+            $r->validate(['member'=>'required|integer','off'=>'sometimes|array','off.*'=>['string',Rule::in(array_keys($c::MODULES))]]);
+            $member=(int)$r->member;
+            abort_unless(DB::table('brand_members')->where(['brand_id'=>$brand,'user_id'=>$member,'role'=>'Editor'])->exists(),404);
+            $c->put('deny27',(string)$member,array_values(array_unique($r->input('off',[]))));
+        }else{
+            $c::check($brand,'media',$b->role);
+            $r->validate(['file_id'=>'required|integer','folder'=>'nullable|string|max:50']);
+            $id=(int)$r->file_id;
+            abort_unless(DB::table('brand_files')->where('brand_id',$brand)->where('id',$id)->exists(),404);
+            $c->put('folder27',(string)$id,trim((string)$r->folder));
+        }
+        return back()->with('notice','Preferencias guardadas.');
     }
 
     public function team(Request $r, int $brand)
@@ -114,22 +139,30 @@ class PlannerController extends Controller
         $alerts = $this->posts($brand)->where('state', 'Borrador')->whereBetween('slot', [$today, $today->addHours(48)])->orderBy('slot')->get();
         $edit = $r->edit ? $this->posts($brand)->find($r->edit) : null;
         abort_if($r->edit && ! $edit, 404);
-        $team = $b->role === 'Admin' ? DB::table('brand_members')->join('users', 'users.id', '=', 'user_id')->where('brand_id', $brand)->get(['email', 'role']) : [];
+        $team = $b->role === 'Admin' ? DB::table('brand_members')->join('users', 'users.id', '=', 'user_id')->where('brand_id', $brand)->get(['email','role','user_id']) : [];
         $networks = self::NETWORKS;
 
         $connection = DB::table('meta_pages')->select('page', 'name', 'instagram')->where('brand_id', $brand)->first();
-        $outbox = $this->posts($brand)->whereNotNull('delivery')->orderByDesc('updated_at')->limit(100)->get();
+        $outbox = $page==='envios'?\App\Services\DeliveryOverview::load($r,$brand,$today,$networks):[];
         $draftRun = DB::table('draft_runs')->where('brand_id', $brand)->latest('id')->first();
 
         $managed = [];
         if ($page === 'admin') {
             abort_unless(auth()->id() === config('studio.superuser'), 403);
+            if($r->header('X-Chell-Panel')==='release'){
+                return response()->view('pro.release',compact('today'))->header('Cache-Control','private, no-store');
+            }
             $r->validate(['empresaQ'=>'nullable|string|max:80','tier'=>['nullable',Rule::in(Platform::PLANS)],'situation'=>'nullable|in:paused,soon']);
             $managed = DB::table('brands')->when($r->filled('empresaQ'),fn($q)=>$q->where('name','like','%'.$r->input('empresaQ').'%'))->when($r->filled('tier'),fn($q)=>$q->where('plan',$r->tier))->when($r->situation==='paused',fn($q)=>$q->where('suspended',true))->when($r->situation==='soon',fn($q)=>$q->where('suspended',false)->whereBetween('paid_until',[$today->toDateString(),$today->addDays(7)->toDateString()]))->orderBy('name')->orderBy('id')->paginate(10,['*'],'empresas')->withQueryString();
         }
         $channels = DB::table('channels')->where('brand_id', $brand)->get(['account', 'network', 'label', 'options'])->keyBy('network');
         $videos = ($edit || $r->has('new')) ? DB::table('brand_files')->where('brand_id', $brand)->where('video', true)->get() : [];
 
+        if($r->attributes->get('noMedia28')){
+            $videos=[];
+            $files=collect();
+            abort_if($edit?->video_id,403);
+        }
         $pieces = $page === 'campana' ? $this->posts($brand)->whereNotNull('dec_piece')->orderBy('slot')->get() : collect();
         $summary = $page === 'campana' ? (new December)->stats($pieces, BrandClock::zone($brand)) : [];
 
@@ -248,7 +281,7 @@ class PlannerController extends Controller
         $b = $this->access($brand);
         abort_unless($b->role === 'Admin', 403);
         $v = $r->validate(['timezone' => ['sometimes', Rule::in(timezone_identifiers_list())], 'writer' => 'sometimes|in:OpenAI,Claude', 'mark' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048|dimensions:max_width=3000,max_height=3000', 'name' => 'required|string|max:90', 'logo' => ['nullable', 'integer', Rule::exists('brand_files', 'id')->where(fn ($q) => $q->where('brand_id', $brand)->where('video', false))], 'services' => 'nullable|string|max:1600', 'contact' => 'nullable|string|max:160', 'color' => 'required|regex:/^#[0-9a-fA-F]{6}$/', 'links' => 'sometimes|array', 'links.*' => 'nullable|url:https|max:300', 'hours' => 'required|array|min:1|max:6', 'hours.*' => 'nullable|date_format:H:i']);
-        $v+=$r->validate(['slogan'=>'nullable|string|max:90','secondary'=>'nullable|regex:/^#[a-fA-F0-9]{6}$/D']);
+        $v+=$r->validate(['short_brand'=>'nullable|string|max:20','slogan'=>'nullable|string|max:90','secondary'=>'nullable|regex:/^#[a-fA-F0-9]{6}$/D']);
         $v['hours'] = array_values(array_unique(array_filter($v['hours'])));
         if (! $v['hours']) {
             return back()->withErrors(['hours' => 'Indica al menos una hora.']);
@@ -317,6 +350,7 @@ class PlannerController extends Controller
 
     public function upload(Request $r, int $brand)
     {
+        \App\Services\Workspace27::check($brand,'media',$this->access($brand)->role);
         $this->access($brand, true);
         $r->validate(['file' => 'required|file|mimes:jpeg,png,webp,mp4,webm|max:20480']);
         $f = $r->file('file');
@@ -330,6 +364,7 @@ class PlannerController extends Controller
 
     public function file(Request $r, int $brand, int $id)
     {
+        if($r->isMethod('post')) \App\Services\Workspace27::check($brand,'media',$this->access($brand)->role);
         $this->access($brand, $r->isMethod('post'));
         $file = DB::table('brand_files')->where('brand_id', $brand)->find($id);
         abort_unless($file, 404);
@@ -445,6 +480,7 @@ class PlannerController extends Controller
     public function artwork(Request $r, int $brand, Artwork $art)
     {
         $b = $this->access($brand, true);
+        \App\Services\Workspace27::check($brand,'media',$this->access($brand)->role);
         abort_unless(config('chell.key') && config('studio.images') && (int) config('chell.admin') === auth()->id(), 403);
         $r->validate(['prompt' => 'required|string|max:1000']);
         try {

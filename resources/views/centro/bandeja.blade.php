@@ -32,10 +32,19 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 <label class="customDate" @if($period!=='custom') hidden @endif>Desde<input type="date" name="since" value="{{$period==='custom'?$sinceLabel:$today}}"></label>
 <label class="customDate" @if($period!=='custom') hidden @endif>Hasta<input type="date" name="until" value="{{$untilLabel}}"></label>
 <label>Tipo<select name="kind"><option value="">Todos</option>@foreach(['Mensaje','Comentario','Registro'] as $kind)<option @selected(request('kind')===$kind)>{{$kind}}</option>@endforeach</select></label>
-<label>Buscar<input name="q" placeholder="Nombre, texto o etiqueta" value="{{request('q')}}"></label>
+<label>Atención<select name="focus"><option value="">Todas</option>
+@foreach(['unread'=>'Sin leer','waiting'=>'Sin respuesta','leads'=>'Oportunidades'] as $code27=>$text27)
+<option value="{{$code27}}" @selected(request('focus')===$code27)>{{$text27}}</option>
+@endforeach
+</select></label><label>Buscar<input name="q" placeholder="Nombre, texto o etiqueta" value="{{request('q')}}"></label>
 <label>Canal<select name="channel"><option value="">Todos</option>@foreach($channels as $n)<option @selected(request('channel')===$n)>{{$n}}</option>@endforeach</select></label>
 <label>Estado<select name="state"><option value="">Todos</option>@foreach(['Nuevo','Pendiente','En curso','Resuelto'] as $v)<option @selected(request('state')===$v)>{{$v}}</option>@endforeach</select></label>
 <label>Responsable<select name="owner"><option value="">Equipo</option>@foreach($team as $id=>$name)<option value="{{$id}}" @selected(request('owner')==$id)>{{$name}}</option>@endforeach</select></label><button>Filtrar</button><a href="{{$url}}">Limpiar</a></form></div>
+<div class="box row"><strong>{{$waiting27}} sin respuesta</strong> · {{$threads->count()}} conversaciones
+@foreach($threads->countBy('net') as $network27=>$n27)
+<a class="soft" href="{{request()->fullUrlWithQuery(['channel'=>$network27,'thread'=>null,'pg'=>1])}}">{{$network27}} · {{$n27}}</a>
+@endforeach
+</div>
 @include('centro.attention')
 <div class="chat">
 <section class="box scroll" data-csp="a.csLine" id="csList" aria-label="Conversaciones">
@@ -44,7 +53,7 @@ $threads=$threads->sortByDesc(fn($t)=>$t['items']->reject(fn($m)=>($m['mode']??'
 $recent=$t['items']->reject(fn($m)=>($m['mode']??'')==='note')->last()??$t;
 $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 @endphp
-<a class="csLine {{$thread['thread']===$k?'chosen':''}}" href="{{$url}}?{{http_build_query(['thread'=>$k]+request()->only(['channel','kind','state','q','owner','period','since','until']))}}" title="{{$t['net']}} · {{$t['state']}} · {{$team[$t['meta']['owner']??0]??'Sin asignar'}}">
+<a class="csLine {{$thread['thread']===$k?'chosen':''}}" href="{{$url}}?{{http_build_query(['thread'=>$k]+request()->only(['focus','channel','kind','state','q','owner','period','since','until']))}}" title="{{$t['net']}} · {{$t['state']}} · {{$team[$t['meta']['owner']??0]??'Sin asignar'}}">
 <span class="csLeft">
 <span class="csIcon" role="img" aria-label="{{$t['net']}}">
 @if($t['net']==='Instagram')

@@ -39,6 +39,7 @@ class CentroController extends Controller
         $vars = compact('brands', 'b', 'details', 'alerts', 'base', 'url', 'page', 'centerMode', 'networks', 'today', 'admin', 'write', 'ai');
         if ($tab === 'bandeja') {
             abort_unless($write, 403);
+            if($action && $action!=='autoInbox') \App\Services\Workspace27::check($brand,'bandeja',$b->role);
             $autoStatus = '';
             if ($action === 'autoInbox') {
                 abort_unless($r->ajax(),403);
@@ -129,6 +130,7 @@ class CentroController extends Controller
                 $key = $thread['thread'];
                 $meta = $thread['meta'];
                 if ($action === 'organize') {
+                    if($r->boolean('lead')!==!empty($meta['lead'])) \App\Services\Workspace27::check($brand,'crm',$b->role);
                     $r->validate(['state' => 'required|in:Pendiente,En curso,Resuelto']);
                     $owner = $r->input('owner');
                     abort_if($owner && ! $team->has($owner), 422);
@@ -199,6 +201,17 @@ class CentroController extends Controller
             $threads=$threads->filter(fn($t)=>$t['items']->contains(fn($m)=>($m['mode']??'')!=='note'&&$m['time']>=$sinceStamp&&$m['time']<$untilStamp));
             if($r->filled('kind'))$threads=$threads->where('type',$r->input('kind'));
             $threads = $threads->filter(fn ($t) => (! $r->filled('q') || Str::contains($t['name'].' '.$t['items']->pluck('body')->implode(' ').' '.($t['meta']['tag'] ?? ''), $r->input('q'), true)) && (! $r->filled('state') || $t['state'] === $r->input('state')) && (! $r->filled('channel') || $t['net'] === $r->input('channel')) && (! $r->filled('owner') || ($t['meta']['owner'] ?? 0) == $r->input('owner')));
+            $waiting=static function($t){
+                $last=$t['items']->reject(fn($m)=>($m['mode']??'')==='note')->last();
+                return $last && !isset($last['agent']) && $t['state']!=='Resuelto';
+            };
+            $threads=$threads->filter(fn($t,$key)=>match($r->input('focus')){
+                'waiting'=>$waiting($t),
+                'unread'=>($lastRead[$key]??0)<$t['time']&&$t['state']==='Nuevo',
+                'leads'=>!empty($t['meta']['lead']),
+                default=>true
+            });
+            $vars['waiting27']=$threads->filter($waiting)->count();
             $thread=$threads->get($r->input('thread',''))??$threads->first();
             $vars['original']=$thread?$c->original($thread):null;
             $vars['ytReady']=false;

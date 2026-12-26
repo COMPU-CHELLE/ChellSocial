@@ -1,0 +1,117 @@
+<?php
+// ChellRelease @@INFO@@
+
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Schema;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+function checkPanel($value, $what)
+{
+    if (! $value) {
+        throw new RuntimeException($what);
+    }
+}
+function digestPanel($p)
+{
+    return is_file($p) ? hash('sha256', rtrim(str_replace("\r\n", "\n", file_get_contents($p)))) : null;
+}
+function placePanel($source, $target)
+{
+    $dir = dirname($target);
+    checkPanel(is_dir($dir) || mkdir($dir, 0755, true), "No se pudo crear $dir");
+    $tmp = $target.'.'.bin2hex(random_bytes(5)).'.tmp';
+    checkPanel(copy($source, $tmp) && hash_file('sha256', $source) === hash_file('sha256', $tmp) && rename($tmp, $target), "No se pudo escribir $target");
+}
+try {
+    $root = dirname(__DIR__);
+    chdir($root);
+    checkPanel(is_file('artisan') && is_file('vendor/autoload.php') && is_file('bootstrap/app.php'), 'Extrae ChellSiguiente junto a artisan, dentro de ChellSocial.');
+    checkPanel(PHP_VERSION_ID >= 80300, 'Se necesita PHP 8.3 o superior.');
+    $lock = fopen(__DIR__.'/panel.lock', 'c');
+    checkPanel($lock && flock($lock, LOCK_EX | LOCK_NB), 'Otra instalación está en curso.');
+    $undo = ($argv[1] ?? '') === 'revertir';
+    $manifest = json_decode(file_get_contents(__DIR__.'/manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+    $folder = __DIR__.'/archivos/';
+    $backup = $root.'/storage/app/chellsuite@@BACKUP@@-respaldo-v1/';
+    checkPanel(is_file('app/Services/DeliveryOverview.php') && is_file('app/Services/PanelRelease.php') && str_contains(file_get_contents('app/Services/Bandeja.php'),'function original(') && is_file('app/Services/Integrations.php'), 'Se necesita una versión compatible de ChellSocial.');
+    if(!$undo){
+        checkPanel(class_exists('ZipArchive'),'Activa la extensión ZIP de PHP.');
+        $inbox=$root.'/actualizaciones';
+        checkPanel(!is_link($inbox) && (is_dir($inbox)||mkdir($inbox,0750)), 'No se pudo crear actualizaciones.');
+        if(!file_exists($inbox.'/.gitignore'))checkPanel(file_put_contents($inbox.'/.gitignore','*'.PHP_EOL.'!.gitignore'.PHP_EOL)!==false,'Revisa los permisos de actualizaciones.');
+    }
+    $pending = [];
+    foreach ($manifest as $path => [$old,$new]) {
+        checkPanel(preg_match('~^(app|routes|resources|database/migrations|tests)/[a-zA-Z0-9_./-]+$~D', $path) && ! str_contains($path, '..') && ! is_link($path), 'Ruta no admitida.');
+        checkPanel(digestPanel($folder.$path) === $new, "Paquete incompleto en $path");
+        if (str_ends_with($path, '.php') && ! str_ends_with($path, '.blade.php')) {
+            token_get_all(file_get_contents($folder.$path), TOKEN_PARSE);
+        }
+        if (str_starts_with($path, 'tests/') && ! is_file('tests/Feature/DecemberTest.php')) {
+            continue;
+        }
+        $current = digestPanel($path);
+        if ($current === ($undo ? $old : $new)) {
+            continue;
+        }
+        checkPanel($current === ($undo ? $new : $old), "Versión distinta en $path. Se detuvo para conservar tus cambios.");
+        if ($undo && $old) {
+            checkPanel(digestPanel($backup.$path) === $old, "Falta el respaldo de $path");
+        }
+        $pending[$path] = $old;
+    }
+    require 'vendor/autoload.php';
+    $app = require 'bootstrap/app.php';
+    $kernel = $app->make(Kernel::class);
+    $kernel->bootstrap();
+    checkPanel(config('app.key') && Schema::hasTable('social_posts'), 'Verifica APP_KEY y la base activa de ChellSocial.');
+    $call = function ($name, $params = []) use ($kernel) {
+        checkPanel($kernel->call($name, $params) === 0, "No se pudo ejecutar $name");
+    };
+    checkPanel(Schema::hasTable('cs_platform'),'Primero instala ChellMulti.');
+    checkPanel(class_exists('DOMDocument'),'Habilita la extensión DOM de PHP.');
+    if (! $undo) {
+        foreach ($pending as $path => $old) {
+            if ($old) {
+                placePanel($path, $backup.$path);
+            }
+        }
+        checkPanel(Schema::hasColumns('cs_centro', ['brand_id', 'code', 'kind', 'payload']), 'No se ha instalado la tabla del centro.');
+    }
+    $changed = [];
+    try {
+        foreach ($undo ? array_reverse($pending, true) : $pending as $path => $old) {
+            if ($undo && ! $old) {
+                checkPanel(unlink($path), "No se pudo retirar $path");
+            } else {
+                placePanel(($undo ? $backup : $folder).$path, $path);
+            }
+            $changed[$path] = $old;
+        }
+        $call('route:clear');
+        $call('view:clear');
+    } catch (Throwable $error) {
+        foreach (array_reverse($changed, true) as $path => $old) {
+            if (! $undo && ! $old) {
+                if (is_file($path)) {
+                    unlink($path);
+                }
+            } else {
+                placePanel(($undo ? $folder : $backup).$path, $path);
+            }
+        }
+        throw $error;
+    }
+    echo $undo ? "Reversión completada. Se conserva cs_centro.\n" : "ChellSiguiente instalado correctamente. Conserva artisan schedule:run cada minuto.\n";
+    echo count($pending)." archivos actualizados. Sin envíos.\n";
+    if (!config('studio.stats'))echo "Métricas externas desactivadas. Revisa CHELL_SYNC_STATS.\n";
+    if (! class_exists('ZipArchive')) {
+        echo "Activa la extensión ZIP de PHP para Excel y PowerPoint.\n";
+    }
+} catch (Throwable $e) {
+    echo 'Instalación detenida. '.(get_class($e) === RuntimeException::class ? $e->getMessage() : get_class($e).' en '.basename($e->getFile()).' línea '.$e->getLine())."\n";
+    exit(1);
+}

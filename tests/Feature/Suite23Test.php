@@ -64,11 +64,20 @@ class Suite23Test extends TestCase
             file_put_contents($dir.'/manifest.json', json_encode(['app/demo.php' => [null, hash('sha256', 'demo')]]));
             file_put_contents($dir.'/archivos/app/demo.php', 'demo');
             file_put_contents($dir.'/instalar.php', '<?php exit(0);');
-            $args = ['confirm' => 1, 'fingerprint' => PanelRelease::inspect()['fingerprint'], 'password' => 'password'];
+            $url = '/empresa/1?page=admin';
+            $page = $this->get($url)->assertOk()->assertSee('Hay una actualización disponible')->assertSee('Ver detalles')->assertDontSee(PanelRelease::inspect()['fingerprint']);
+            preg_match('/name="ticket" value="([a-f0-9]{64})"/', $page->getContent(), $matches);
+            $args = ['confirm' => 1, 'ticket' => $matches[1], 'password' => 'password'];
+            file_put_contents($dir.'/instalar.php', '<?php exit(1);');
+            $this->post('/plataforma/release', $args)->assertSessionHasErrors('update');
+            file_put_contents($dir.'/instalar.php', '<?php exit(0);');
+            $this->get($url)->assertOk();
             $this->post('/plataforma/release', $args)->assertSessionHasNoErrors();
             $this->assertSame('Pendiente', Platform::get('release.status')['state']);
+            $this->get($url, ['X-Chell-Panel' => 'release'])->assertOk()->assertSee('Actualización programada')->assertSee('<progress', false)->assertDontSee('Confirmar actualización');
             PanelRelease::run();
             $this->assertSame('Instalada', Platform::get('release.status')['state']);
+            $this->get($url)->assertOk()->assertSee('Actualización instalada')->assertDontSee('Confirmar actualización');
             file_put_contents($dir.'/archivos/app/demo.php', 'changed');
             $this->assertNull(PanelRelease::inspect());
         } finally {

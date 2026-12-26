@@ -70,6 +70,13 @@ final class AvisosController extends Controller
                 if($b->paid_until&&$b->paid_until<=$now->copy()->addDays(7)->toDateString())$reminders[]=['network'=>'Plan','when'=>$b->paid_until,'url'=>$base.'/pro/salud'];
             }
         }
+        $prefs=new \App\Services\Workspace27($brand);
+        $muted=$prefs->personal('mute27');
+        if(in_array('messages',$muted)){ $messages=[]; $threads=$total=0; }
+        if(in_array('issues',$muted))$issues=collect();
+        if(in_array('drafts',$muted))$drafts=collect();
+        if(in_array('reminders',$muted))$reminders=[];
+        if($canRead)$prefs->record(['messages'=>$messages,'issues'=>$links($issues),'drafts'=>$links($drafts),'reminders'=>$reminders]);
         return response()->json(['reminders'=>$reminders,'through' => $max, 'total' => $total, 'threads' => $threads, 'messages' => $messages, 'draftCount' => $drafts->count(), 'drafts' => $links($drafts), 'issueCount' => $issues->count(), 'issues' => $links($issues)])->header('Cache-Control', 'private, no-store');
     }
 }

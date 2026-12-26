@@ -6,16 +6,12 @@
 @endif
 @if($page==='admin') @include('admin')
 @elseif($page==='envios')
-<div class="stats">@foreach(['En espera'=>['Simular','En cola','Esperando','Enviando','Procesando'],'Simuladas'=>['Simulada'],'Publicadas'=>['Publicada'],'Por revisar'=>['Revisar']] as $name=>$states)<article class="box"><small>{{$name}}</small><strong>{{$outbox->whereIn('delivery',$states)->count()}}</strong></article>@endforeach</div>
-<section class="box" data-csp="a.line"><h2>Últimos 100 registros de entrega</h2>
-@forelse($outbox as $p)
-<a class="row line" href="{{$base}}?day={{substr($p->slot,0,10)}}&edit={{$p->id}}"><b class="net {{$p->network}}">{{$labels[$p->network]}}</b><span class="grow">{{Str::limit($p->body,70)}}<br><small>{{$p->result}} {{$p->remote_id}}</small></span><small>{{substr($p->slot,0,16)}}</small><em class="{{$p->delivery==='Publicada'?'ready':''}}">{{$p->delivery}}</em></a>
-@empty<p>Abre una publicación de Facebook o Instagram guardada en Planificación. Elige Simular para probar el proceso sin publicar.</p><a href="{{$base}}?page=agenda">Abrir calendario →</a>@endforelse</section>
+@include('pro.deliveries')
 @elseif($page==='marca')
 
 <form class="box" enctype="multipart/form-data" action="{{$base}}/settings" method="post">@csrf<fieldset @disabled($b->role!=='Admin')>
 <div class="split"><section><h2>Datos de la marca</h2><label>Empresa<input required name="name" value="{{$b->name}}"></label>
-<label>Lema de la empresa<input name="slogan" maxlength="90" value="{{$details['slogan']??''}}"></label><label>Segundo color de cabecera<input type="color" name="secondary" value="{{$details['secondary']??'#34316a'}}"></label>
+<label>Nombre corto en el menú<input name="short_brand" maxlength="20" placeholder="ChellSocial" value="{{$details['short_brand']??''}}"></label><label>Lema de la empresa<input name="slogan" maxlength="90" value="{{$details['slogan']??''}}"></label><label>Segundo color de cabecera<input type="color" name="secondary" value="{{$details['secondary']??'#34316a'}}"></label>
 <label>Servicios y público objetivo<textarea name="services" rows="5">{{$details['services']??''}}</textarea></label>
 <label>Contacto comercial<input name="contact" value="{{$details['contact']??''}}"></label>
 <label>País y zona horaria<select name="timezone">@foreach(\App\Services\BrandClock::zones() as $zone=>$label)<option value="{{$zone}}" @selected($today->timezoneName===$zone)>{{$label}}</option>@endforeach</select></label>
@@ -36,13 +32,28 @@
 <a href="{{$base}}?page=marca">Gestionar enlaces →</a></article>
 @elseif($page==='archivos')
 @if($write)<form class="box row" enctype="multipart/form-data" method="post" action="{{$base}}/upload">@csrf<label class="grow">Subir imagen o video · hasta 20 MB según PHP<input type="file" required name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label><button>Subir archivo</button></form>@endif
+@php($folders27=(new App\Services\Pro($b->id))->rows('folder27'))
+@if(request()->filled('folder'))
+@php($files=$files->filter(fn($file27)=>$folders27->get($file27->id)===request('folder')))
+@endif
+@include('pro.storage27')
 <h2>Biblioteca privada · {{count($files)}} resultados</h2>
-<form class="box row"><input type="hidden" name="page" value="archivos"><label>Nombre<input name="mediaQ" value="{{request('mediaQ')}}"></label><label>Tipo<select name="mediaKind"><option value="">Todos</option><option value="image" @selected(request('mediaKind')==='image')>Imágenes</option><option value="video" @selected(request('mediaKind')==='video')>Videos</option></select></label><button>Filtrar</button><a href="{{$base}}?page=archivos">Limpiar</a></form>
+
+<form class="box row"><input type="hidden" name="page" value="archivos">
+<label>Carpeta<select name="folder"><option value="">Todas</option>
+@foreach($folders27->filter(fn($v)=>$v!=='')->unique()->sort() as $folder27)
+<option @selected(request('folder')===$folder27)>{{$folder27}}</option>
+@endforeach
+</select></label><label>Nombre<input name="mediaQ" value="{{request('mediaQ')}}"></label><label>Tipo<select name="mediaKind"><option value="">Todos</option><option value="image" @selected(request('mediaKind')==='image')>Imágenes</option><option value="video" @selected(request('mediaKind')==='video')>Videos</option></select></label><button>Filtrar</button><a href="{{$base}}?page=archivos">Limpiar</a></form>
 @php($library23=new Illuminate\Pagination\LengthAwarePaginator($files->forPage(max(1,request()->integer('pg')),12),$files->count(),12,max(1,request()->integer('pg')),['path'=>url()->current(),'pageName'=>'pg']))
 @php($library23->withQueryString())
 <div class="gallery">@forelse($library23 as $f)<article class="box">
 @if($f->video)<video controls preload="metadata" src="{{$base}}/file/{{$f->id}}"></video>@else<a href="{{$base}}/file/{{$f->id}}" target="_blank"><img src="{{$base}}/file/{{$f->id}}" alt="{{$f->name}}"></a>@endif
-<p>{{$f->name}}</p>
+<p>{{$f->name}}</p><small>{{$folders27->get($f->id)?:'Sin carpeta'}}</small>
+@if($write)
+<details><summary>Organizar</summary><form method="post" action="{{$base}}/preferencias/folder">@csrf
+<input type="hidden" name="file_id" value="{{$f->id}}"><label>Carpeta virtual<input list="folders27" maxlength="50" name="folder" value="{{$folders27->get($f->id)}}" placeholder="Vacío para quitar"></label><button>Guardar carpeta</button></form></details>
+@endif
 @if($write)@if(!$f->video)<a href="{{$base}}?new=1&source=f{{$f->id}}">Usar imagen →</a>@endif
 <form method="post" action="{{$base}}/file/{{$f->id}}" onsubmit="return confirm('¿Eliminar de la biblioteca?')">@csrf<button class="soft">Eliminar</button></form>@endif</article>
 @empty<p>Sube archivos para guardarlos aquí.</p>@endforelse</div>
@@ -50,6 +61,9 @@
 <h2>Imágenes del calendario</h2><div class="gallery">
 @foreach($images as $p)<article class="box"><a href="{{$base}}/imagen/{{$p->id}}" target="_blank"><img loading="lazy" src="{{$base}}/imagen/{{$p->id}}" alt="{{$p->network}}"></a><p>{{$p->network}} · {{substr($p->slot,0,10)}}</p>@if($write)<a href="{{$base}}?new=1&source=p{{$p->id}}">Reutilizar imagen →</a>@endif</article>@endforeach</div>
 @elseif($page==='perfil')
+@unless(request()->attributes->get('limited28'))
+@include('pro.notices27')
+@endunless
 <article class="box narrow"><h2>Apariencia en este navegador</h2><label>Color de acento<select id="accent22"><option value="">Marca de la empresa</option><option value="#6543c5">Violeta</option><option value="#006c72">Petróleo</option><option value="#1756bf">Azul</option><option value="#ad3150">Frambuesa</option></select></label>
 <script>
 (()=>{const s=document.getElementById('accent22');s.value=localStorage.getItem('csAccent22')||'';s.onchange=()=>{localStorage.setItem('csAccent22',s.value);location.reload()}})()

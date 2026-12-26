@@ -17,7 +17,7 @@
 <dialog id="csNotice" aria-labelledby="csNoticeTitle">
 <div class="row"><h2 class="grow" id="csNoticeTitle">Notificaciones</h2><button type="button" class="soft" id="csDismiss">Cerrar</button></div>
 <small id="csNoticeTime">Buscando novedades…</small>
-<label><input type="checkbox" id="alertTone"> Sonido para mensajes nuevos</label><div id="csNoticeList"></div>
+<label><input type="checkbox" id="alertTone"> Sonido para mensajes nuevos</label><a href="{{$base}}?page=perfil#avisos27">Historial y preferencias</a><div id="csNoticeList"></div>
 <label>Mostrar avisos<select id="csFilter"><option value="">Todos</option><option>Seguimientos y sistema</option><option>Mensajes y comentarios</option><option>Envíos para revisar</option><option>Borradores · próximas 48 h</option></select></label>
 <button id="csRead" type="button" hidden>Marcar avisos de bandeja como leídos</button>
 <p><small>Mensajes y comentarios de los últimos 7 días. Los avisos de entrega y los borradores permanecen hasta que cambie su estado.</small></p>

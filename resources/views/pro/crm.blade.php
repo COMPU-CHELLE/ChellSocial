@@ -10,6 +10,7 @@ $pg=max(1,(int)request('pg',1));
 <a class="box" aria-current="{{request('stage')===$stage?'true':'false'}}" style="border-top:3px solid {{['#139974','#1975ce','#dea017','#835abd','#078357','#d64e49'][$loop->index]}}" href="{{$base}}/pro/crm?stage={{urlencode($stage)}}">{{$stage}}<strong class="metric">{{$group->count()}}</strong><small>$ {{number_format($group->sum('amount'),0,',','.')}} COP</small></a>
 @endforeach
 </div>
+@include("pro.funnel27")
 @include("pro.board")
 <div class="proGrid crmLayout"><article class="box"><div class="row"><h2 class="grow">Contactos</h2><a href="{{$base}}/pro/crm#ficha">＋ Nuevo</a></div>
 <form class="crmFilter"><input name="search" placeholder="Nombre, teléfono, correo o canal" value="{{request('search')}}"><select name="stage"><option value="">Todas las etapas</option>@foreach($stages as $stage)<option @selected(request('stage')===$stage)>{{$stage}}</option>@endforeach</select><button>Filtrar</button></form>

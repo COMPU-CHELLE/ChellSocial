@@ -1,4 +1,4 @@
 @extends('base')
 @section('content')
-<form method="post" action="/empresa" class="box">@csrf<label>Nueva empresa<input name="company" required></label><button>Crear empresa</button></form>
+<article class="box"><h1>Sin empresa asignada</h1><p>Contacta con Soporte para activar tu acceso.</p></article>
 @endsection

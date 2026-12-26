@@ -4,7 +4,7 @@
 $base='/empresa/'.$b->id;
 $inactive=$b->suspended||($b->paid_until&&$b->paid_until<$today->toDateString());
 $write=$b->role!=='Lectura'&&!$inactive;
-$showCreate=$write&&in_array($page,['inicio','agenda','campana','archivos'],true);
+$showCreate=$write&&(!request()->attributes->get('limited28')||!in_array('agenda',App\Services\Access28::hidden($b->id)))&&in_array($page,['inicio','agenda','campana','archivos'],true);
 $link=fn($args=[])=>$base.'?'.http_build_query(array_merge(['day'=>$day->toDateString(),'view'=>$view,'page'=>$page],request()->only(['network','q','state']),$args));
 $week=fn($date)=>$link(['day'=>$date->toDateString()]);
 $dates=collect(range(0,$days-1))->map(fn($i)=>$start->addDays($i));
@@ -70,9 +70,30 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 @if($page==='campana') @include('december') @else @include('tools') @endif
 @endif
 <dialog id="team"><button class="close soft" onclick="this.closest('dialog').close()">Cerrar</button>
-<h2>Empresas</h2><form method="post" action="/empresa">@csrf<label>Nombre de la nueva empresa<input name="company" required></label><button>Crear empresa</button></form>
+
 @if($b->role==='Admin')<h2>Equipo de {{$b->name}}</h2>
-@foreach($team as $member)<p>{{$member->email}} · {{$member->role}}</p>@endforeach
+@foreach($team as $member)<p>{{$member->email}} · {{$member->role}}</p>
+@if($member->role!=='Admin')
+@php($hide28=(new App\Services\Workspace27($b->id))->personal('hide28',$member->user_id))
+<details><summary>Visibilidad del usuario</summary><form method="post" action="{{$base}}/visibilidad">@csrf
+<input type="hidden" name="member" value="{{$member->user_id}}">
+<p>Marca los módulos que quieres ocultar. Al limitar el acceso, el usuario inicia en Mi perfil sin resumen general ni campana.</p>
+@foreach(App\Services\Access28::GROUPS as $k28=>$group28)
+<label><input style="width:auto" type="checkbox" name="hide[]" value="{{$k28}}" @checked(in_array($k28,$hide28))> {{$group28[0]}}</label>
+@endforeach
+<button>Guardar visibilidad</button></form></details>
+@endif
+@if($member->role==='Editor')
+@php($denied=(new App\Services\Workspace27($b->id))->personal('deny27',$member->user_id))
+<details><summary>Restricciones del editor</summary><form method="post" action="{{$base}}/preferencias/permissions">@csrf
+<input type="hidden" name="member" value="{{$member->user_id}}">
+<p>Marca las acciones que quieres bloquear en esta empresa.</p>
+@foreach(App\Services\Workspace27::MODULES as $key27=>$label27)
+<label><input style="width:auto" type="checkbox" name="off[]" value="{{$key27}}" @checked(in_array($key27,$denied))> {{$label27}}</label>
+@endforeach
+<button>Guardar restricciones</button></form></details>
+@endif
+@endforeach
 <form method="post" action="{{$base}}/invitar">@csrf<label>Invitar por correo<input type="email" name="email" required></label><label>Permisos<select name="role"><option>Lectura</option><option>Editor</option></select></label><button>Enviar invitación</button><small>Válida durante 48 horas. Requiere correo saliente.</small></form>
 <form method="post" action="{{$base}}/equipo">@csrf<label>Correo de una cuenta registrada<input type="email" name="email" required></label><label>Acceso<select name="role"><option>Lectura</option><option>Editor</option><option>Retirar</option></select></label><button>Actualizar acceso</button></form>@endif
 </dialog>

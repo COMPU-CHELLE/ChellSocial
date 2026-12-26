@@ -10,9 +10,13 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 </style>
 <div class="cs-admin">
 @include("pro.release")
-<article class="box"><h2>Configuración general · ChellSocial 2.3</h2>
+@include("pro.releaseWatch")
+@include("pro.global27")
+<article class="box"><h2>Configuración general · ChellSocial 2.8</h2>
+@isset($b)
 <p><a href="#correo21">Correo e IA</a> · <a href="#global21">Aplicaciones</a> · <a href="{{$base}}?page=marca">Marca</a> · <a href="{{$base}}/pro/salud">Salud</a> · <a href="{{$base}}?page=perfil">Mi perfil</a></p>
-<details><summary>Historial de versiones</summary><p>2.3 · Rendimiento por red, papelera, planes, multimedia y actualizaciones.</p><p>2.2 · Respuestas públicas de YouTube, filtros, prueba SMTP y registro de permisos.</p><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
+@endisset
+<details><summary>Historial de versiones</summary><p>2.8 · Soporte, empresas, oportunidades y visibilidad por usuario.</p><p>2.7 · Tendencias, proyección comercial, preferencias y organización por empresa.</p><p>2.6 · Carpeta permanente de paquetes e historial paginado.</p><p>2.5 · Novedades, progreso y actualización automática del estado.</p><p>2.4 · Control de entregas e historial de instalaciones.</p><p>2.3 · Rendimiento por red, papelera, planes, multimedia y actualizaciones.</p><p>2.2 · Respuestas públicas de YouTube, filtros, prueba SMTP y registro de permisos.</p><p>2.1 · Permisos de YouTube, tablero comercial, invitaciones, foto personal, filtros de avisos y actividad diaria.</p><p>2.0 · Diagnósticos por publicación y ajustes de correo e IA.</p></details></article>
 <article class="box"><h2>Plataforma · {{$managed->total()}} empresas · {{DB::table('users')->count()}} usuarios</h2>
 <form method="post" class="row" action="/plataforma/access">@csrf
 <label>Registro de empresas<select name="open"><option value="0">Cerrado</option><option value="1" @selected($open)>Abierto</option></select></label>
@@ -21,7 +25,9 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 @if($open)<code>{{url('/registro')}}</code>@endif</article>
 <div id="correo21">@include('pro.services')</div>
 <article class="box"><h2 id="global21">Aplicaciones globales</h2>
+@isset($b)
 <p>Meta en {{$b->name}} · {{DB::table('social_credentials')->where(['brand_id'=>$b->id,'network'=>'Facebook'])->exists()?'Configuración propia':(filled(App\Services\SocialKeys::read(0,'Facebook')['secret']??null)?'Configuración compartida':'Sin claves de aplicación')}}. El estado de la cuenta vinculada se consulta en <a href="{{$base}}?page=redes">Redes sociales</a>.</p>
+@endisset
 <p>Las credenciales propias de cada empresa conservan prioridad. Solo se comparten las claves de aplicación. Cada cliente autoriza su propia cuenta.</p>
 @foreach(App\Services\Platform::NETS as $net)
 @php($ready=filled(App\Services\SocialKeys::read(0,$net)['secret']??null))
@@ -52,7 +58,7 @@ $owners=DB::table('brand_members')->join('brands','brand_id','=','brands.id')->w
 <article class="box"><h2>Empresas y suscripciones</h2><p>Control manual de vigencias y suspensión. Sin cobros automáticos.</p>
 <form class="row"><input type="hidden" name="page" value="admin">
 <label>Buscar empresa<input name="empresaQ" value="{{request('empresaQ')}}"></label><label>Plan<select name="tier"><option value="">Todos</option>@foreach($plans as $tier)<option @selected(request('tier')===$tier)>{{$tier}}</option>@endforeach</select></label>
-<label>Estado<select name="situation"><option value="">Todos</option><option value="paused" @selected(request('situation')==='paused')>Suspendidas</option><option value="soon" @selected(request('situation')==='soon')>Vencen en 7 días</option></select></label><button>Filtrar</button><a href="{{$base}}?page=admin">Limpiar</a></form>
+<label>Estado<select name="situation"><option value="">Todos</option><option value="paused" @selected(request('situation')==='paused')>Suspendidas</option><option value="soon" @selected(request('situation')==='soon')>Vencen en 7 días</option></select></label><button>Filtrar</button><a href="{{url()->current()}}?page=admin">Limpiar</a></form>
 <small>En el plan Prueba, una vigencia vacía aplica los días de prueba configurados a partir de hoy. Los precios son informativos.</small>
 @foreach($managed as $company)
 @php($terms=App\Services\Platform::limits($company->plan))
