@@ -1,4 +1,7 @@
 @if($write)
+@if($mayCompose29)
+@include('pro.batch100')
+@endif
 <details class="box"><summary>Importar calendario desde Excel</summary>
 <form action="{{$base}}/pro/excel" method="post" enctype="multipart/form-data">@csrf
 <p>Primera hoja XLSX, con encabezados en la fila 1. A · Fecha y hora local (2027-01-15 09:00), B · Red (Instagram, Facebook, YouTube, TikTok o LinkedIn), C · Texto. Hasta 200 filas, sin fórmulas. Si hay conflictos no se importa ninguna.</p>

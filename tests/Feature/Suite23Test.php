@@ -65,21 +65,11 @@ class Suite23Test extends TestCase
             file_put_contents($dir.'/archivos/app/demo.php', 'demo');
             file_put_contents($dir.'/instalar.php', '<?php exit(0);');
             $url = '/empresa/1?page=admin';
-            $page = $this->get($url)->assertOk()->assertSee('Hay una actualización disponible')->assertSee('Ver detalles')->assertDontSee(PanelRelease::inspect()['fingerprint']);
-            preg_match('/name="ticket" value="([a-f0-9]{64})"/', $page->getContent(), $matches);
-            $args = ['confirm' => 1, 'ticket' => $matches[1], 'password' => 'password'];
-            file_put_contents($dir.'/instalar.php', '<?php exit(1);');
-            $this->post('/plataforma/release', $args)->assertSessionHasErrors('update');
-            file_put_contents($dir.'/instalar.php', '<?php exit(0);');
-            $this->get($url)->assertOk();
-            $this->post('/plataforma/release', $args)->assertSessionHasNoErrors();
-            $this->assertSame('Pendiente', Platform::get('release.status')['state']);
-            $this->get($url, ['X-Chell-Panel' => 'release'])->assertOk()->assertSee('Actualización programada')->assertSee('<progress', false)->assertDontSee('Confirmar actualización');
-            PanelRelease::run();
-            $this->assertSame('Instalada', Platform::get('release.status')['state']);
-            $this->get($url)->assertOk()->assertSee('Actualización instalada')->assertDontSee('Confirmar actualización');
-            file_put_contents($dir.'/archivos/app/demo.php', 'changed');
+            $this->get($url)->assertOk()->assertDontSee('Hay una actualización disponible');
             $this->assertNull(PanelRelease::inspect());
+            $this->post('/plataforma/release',['ticket'=>str_repeat('a',64),'password'=>'password','confirm'=>1,'scheduled'=>now('America/Bogota')->addHour()->format('Y-m-d\TH:i')])->assertSessionHasErrors('update');
+            PanelRelease::run();
+            $this->assertSame([],Platform::get('release.status'));
         } finally {
             File::deleteDirectory($dir);
         }

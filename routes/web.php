@@ -8,6 +8,7 @@ use App\Services\MetaPublisher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
+Route::middleware(\App\Services\Factor31::class)->group(function(){
 Route::middleware(\App\Services\Access28::class)->group(function(){
 // Página web pública de ChellSocial
 Route::view('/', 'chell.inicio');
@@ -19,6 +20,7 @@ Route::view('/eliminacion-de-datos', 'chell.eliminacion-de-datos');
 // Acceso al sistema
 Route::middleware('guest')->group(function () {
     Route::view('/ingresar', 'account', ['mode' => 'login'])->name('login');
+    Route::match(['get','post'],'/elegir-empresa',[Account::class,'choose'])->middleware('throttle:20,1');
     Route::get('/registro',function(){
         abort_unless(\App\Services\Platform::registration(),404);
         return view('account',['mode'=>'register']);
@@ -33,6 +35,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/empresa/{brand}/quitar-meta',[FacebookController::class,'unlink'])->whereNumber('brand');
     Route::post('/salir', [Account::class, 'logout']);
     Route::get('/dashboard', [Planner::class, 'home'])->name('dashboard');
+    Route::post('/empresa/{brand}/campanas',[Planner::class,'campaign101'])->whereNumber('brand')->middleware('throttle:10,1');
     Route::post('/empresa', [Planner::class, 'create']);
     Route::prefix('/empresa/{brand}')->where(['brand' => '[0-9]+'])->group(function () {
         Route::get('/', [Planner::class, 'show'])->name('brand');
@@ -108,7 +111,7 @@ Route::match(['get','post'],'/empresa/{brand}/avisos',\App\Http\Controllers\Avis
     ->middleware(['auth','throttle:40,1'])->whereNumber('brand');
 
 Route::match(['get','post'],'/empresa/{brand}/pro/{tab}',\App\Http\Controllers\ProController::class)
- ->middleware(['auth','throttle:20,1'])->whereNumber('brand')->whereIn('tab',['salud','crm','ideas','move','copy','excel','plantilla']);
+ ->middleware(['auth','throttle:20,1'])->whereNumber('brand')->whereIn('tab',['salud','crm','ideas','move','copy','excel','plantilla','batch100','template100']);
 Route::get('/empresa/{brand}/avatar/{key}',[\App\Http\Controllers\MediaController::class,'avatar'])->middleware(['auth','throttle:30,1'])->whereNumber('brand')->where('key','[a-f0-9]{64}');
 Route::get('/empresa/{brand}/foto/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->middleware('auth')->whereNumber('brand')->whereUuid('id');
 Route::get('/media/temporal/{brand}/{id}',[\App\Http\Controllers\MediaController::class,'photo'])->name('pro.photo')->middleware(['signed','throttle:90,1'])->whereNumber('brand')->whereUuid('id');
@@ -121,11 +124,47 @@ Route::middleware(['auth','throttle:15,1'])->group(function(){
 Route::match(['get','post'],'/invitacion/{key}',[\App\Http\Controllers\Team21Controller::class,'accept'])->middleware('throttle:12,1')->where('key','[a-zA-Z0-9]{60}');
 
 Route::post('/empresa/{brand}/preferencias/{section}',[Planner::class,'workspace'])
-    ->middleware(['auth','throttle:40,1'])->whereNumber('brand')->whereIn('section',['alerts','permissions','folder']);
+    ->middleware(['auth','throttle:40,1'])->whereNumber('brand')->whereIn('section',['alerts','permissions','folder','version']);
 
 Route::middleware(['auth','throttle:30,1'])->group(function(){
     Route::get('/soporte',[\App\Http\Controllers\Support28Controller::class,'index']);
-    Route::post('/soporte/{action}',[\App\Http\Controllers\Support28Controller::class,'save'])->whereIn('action',['upload','company','crm'])->middleware('throttle:6,1,support28');
+    Route::match(['get','post'],'/soporte/archivo',\App\Services\Archive33::class)->middleware('throttle:10,1,archive33');
+    Route::post('/soporte/{action}',[\App\Http\Controllers\Support28Controller::class,'save'])->whereIn('action',['upload','company','crm','user'])->middleware('throttle:6,1,support28');
     Route::post('/empresa/{brand}/visibilidad',[\App\Http\Controllers\Support28Controller::class,'visibility'])->whereNumber('brand');
 });
 });
+
+Route::post('/soporte/operaciones/{operation}',\App\Http\Controllers\Operations29Controller::class)
+    ->middleware(['auth','throttle:6,1,ops29'])->whereIn('operation',['renew','transfer','restore']);
+
+Route::post('/empresa/{brand}/multimedia/papelera/{key}',\App\Http\Controllers\MediaBin30Controller::class)
+ ->whereNumber('brand')->whereUuid('key')->middleware(['auth',\App\Services\Access28::class,'throttle:12,1,bin30']);
+
+Route::post('/soporte/mantenimiento',function(\Illuminate\Http\Request $r){
+    abort_unless(\App\Services\Access28::support(),403);
+    $r->validate(['current_password'=>'required|current_password']);
+    if(in_array(\App\Services\Platform::get('release.status')['state']??'',['Instalando','Pendiente']))return back()->withErrors(['views'=>'Espera a que finalice la actualización.']);
+    abort_if(\Illuminate\Support\Facades\Artisan::call('view:clear')!==0,500);
+    return back()->with('notice','Vistas compiladas eliminadas. Se regenerarán automáticamente.');
+})->middleware(['auth','throttle:3,1,maintenance30']);
+Route::match(['get','post'],'/segundo-factor',[\App\Services\Factor31::class,'challenge'])->middleware(['auth','throttle:8,1,otp31']);
+Route::post('/soporte/activar-factor',function(\Illuminate\Http\Request $r){
+    abort_unless(\App\Services\Access28::support()&&!\App\Services\Factor31::state(),403);
+    $r->validate(['current_password'=>'required|current_password']);
+    session(['setup31'=>['key'=>base64_encode(random_bytes(20)),'id'=>bin2hex(random_bytes(16)),'expires'=>time()+600]]);
+    return redirect('/soporte?page=admin#security31');
+})->middleware(['auth','throttle:4,1,enroll31']);
+Route::post('/soporte/verificar/archivos',function(){
+    abort_unless(\App\Services\Access28::support(),403);
+    try{
+        $n=\App\Services\Security31::integrity();
+        return back()->with('notice',"Coinciden $n archivos de la última actualización firmada.");
+    }catch(\Throwable){
+        \App\Services\Security31::alert('No se pudo confirmar la integridad de la última actualización.');
+        return back()->withErrors(['package'=>'Revisa la versión, la firma del respaldo y los archivos instalados.']);
+    }
+})->middleware(['auth','throttle:3,1,integrity31']);
+});
+
+Route::post('/soporte/pagos/registrar',[\App\Services\Launch::class,'payment'])->middleware(['auth',\App\Services\Factor31::class,'throttle:12,1']);
+Route::post('/cuenta/sesiones/cerrar',[\App\Services\Launch::class,'close'])->middleware(['auth',\App\Services\Factor31::class,'throttle:5,1']);

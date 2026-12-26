@@ -12,7 +12,7 @@ final class Support28Controller
     public function index(Request $r)
     {
         abort_unless(Access28::support(),403);
-        $r->validate(['company'=>'nullable|integer|exists:brands,id','page'=>'nullable|in:overview,companies,admin,crm']);
+        $r->validate(['company'=>'nullable|integer|exists:brands,id','page'=>'nullable|in:overview,companies,admin,crm,activity,users']);
         $page=$r->input('page')?:'overview';
         $id=$r->integer('company');
         $companies=DB::table('brands')->orderBy('name')->get();
@@ -20,13 +20,13 @@ final class Support28Controller
         $today=now('America/Bogota');
         if($page==='admin' && $r->header('X-Chell-Panel')==='release')
             return response()->view('pro.release',compact('today'))->header('Cache-Control','private, no-store');
-        $managed=DB::table('brands')->when($id,fn($q)=>$q->where('id',$id))
+        $managed=$page!=='admin'?null:DB::table('brands')->when($id,fn($q)=>$q->where('id',$id))
             ->when($r->filled('empresaQ'),fn($q)=>$q->where('name','like','%'.$r->string('empresaQ').'%'))
             ->when($r->filled('tier'),fn($q)=>$q->where('plan',$r->string('tier')->toString()))
             ->when($r->situation==='paused',fn($q)=>$q->where('suspended',true))
             ->when($r->situation==='soon',fn($q)=>$q->where('suspended',false)->whereBetween('paid_until',[$today->toDateString(),$today->copy()->addDays(7)->toDateString()]))
             ->orderBy('name')->paginate(10,['*'],'empresas')->withQueryString();
-        $deals=Platform::get('sales28');
+        $deals=in_array($page,['overview','crm','companies'])?Platform::get('sales28'):[];
         $base='/soporte?page=admin';
         return response()->view('support28',compact('page','companies','selected','id','managed','today','deals','base'))->header('Cache-Control','private, no-store');
     }
@@ -34,6 +34,24 @@ final class Support28Controller
     public function save(Request $r,string $action)
     {
         abort_unless(Access28::support(),403);
+        if($action==='user'){
+            $v=$r->validate(['brand'=>'required|integer|exists:brands,id','role'=>'required|in:Admin,Editor,Lectura',
+                'name'=>'required|string|max:90','email'=>'required|email|max:200','password'=>'required|string|min:12|max:72|confirmed']);
+            $email=strtolower($v['email']);
+            try {
+                DB::transaction(function()use($v,$email){
+                    $id=(int)$v['brand'];
+                    \App\Services\Renewal::lock($id);
+                    Platform::capacity($id,[],true);
+                    if(User::where('email',$email)->exists())
+                        throw \Illuminate\Validation\ValidationException::withMessages(['email'=>'Este correo ya tiene cuenta. Usa Asignar usuario existente.']);
+                    $u=User::create(['name'=>$v['name'],'email'=>$email,'password'=>$v['password']]);
+                    Platform::member($id,$u->id,$v['role'],true);
+                    (new Pro($id))->logEvent('activity',auth()->user()->name.' · Alta de usuario #'.$u->id.' · '.$v['role']);
+                });
+            }catch(\App\Services\Renewal $e){return back()->withErrors(['brand'=>$e->getMessage()]);}
+            return redirect('/soporte?page=users&company='.$v['brand'])->with('notice','Usuario creado y asignado.');
+        }
         if($action==='upload')return $this->upload($r);
         $r->validate(['company'=>'required|string|max:90','email'=>'required|email|max:200','plan'=>['required',Rule::in(Platform::PLANS)]]);
         return DB::transaction(function()use($r,$action){
@@ -62,7 +80,16 @@ final class Support28Controller
         $b=DB::table('brands')->find($brand);
         abort_unless($b && !$b->suspended && (!$b->paid_until||$b->paid_until>=now(\App\Services\BrandClock::zone($brand))->toDateString()) && DB::table('brand_members')->where(['brand_id'=>$brand,'user_id'=>auth()->id(),'role'=>'Admin'])->exists(),403);
         abort_unless(DB::table('brand_members')->where(['brand_id'=>$brand,'user_id'=>$r->integer('member')])->whereIn('role',['Lectura','Editor'])->exists(),404);
-        (new Workspace27($brand))->put('hide28',(string)$r->integer('member'),array_values($r->input('hide',[])));
+        DB::transaction(function()use($r,$brand){
+            $hide=array_unique($r->input('hide',[]));
+            $split=array_intersect($hide,['onlycrm','onlyinbox']);
+            $basic=array_diff($hide,$split);
+            $separate=$split&&!in_array('clients',$basic)&&count($split)===1;
+            if($split)$basic[]='clients';
+            $c=new Workspace27($brand);
+            $c->put('hide28',(string)$r->integer('member'),array_values(array_unique($basic)));
+            $c->put('hide29',(string)$r->integer('member'),$separate?array_values($split):[]);
+        });
         return back()->with('notice','Visibilidad guardada.');
     }
 
@@ -76,13 +103,20 @@ final class Support28Controller
         try{
             if(!$tmp||!copy($r->file('package')->getRealPath(),$tmp))throw new \RuntimeException;
             if(openssl_verify(file_get_contents($tmp),$r->file('signature')->get(),file_get_contents($key),OPENSSL_ALGO_SHA256)!==1)throw new \RuntimeException;
-            $release=ReleaseLibrary::read($tmp);
+            $release=\App\Services\Security31::signed($tmp,null,$r->file('signature')->getRealPath());
             $version=$release['version'];
             if(!is_string($version)||!preg_match('/^\d+(?:\.\d+){1,3}$/D',$version)||$release['from']!==ReleaseLibrary::VERSION||version_compare($version,ReleaseLibrary::VERSION,'<='))throw new \RuntimeException;
             $target=$dir.'/ChellSocial-'.$version.'.zip';
-            if(file_exists($target)||!@link($tmp,$target))throw new \RuntimeException;
+            if(file_exists($target)||file_exists($target.'.sig'))return back()->withErrors(['package'=>'Ya hay un paquete con esa versión.']);
+            $fp=@fopen($target.'.sig','xb');
+            if(!$fp)throw new \RuntimeException;
+            $bytes=$r->file('signature')->get();
+            $ok=fwrite($fp,$bytes)===strlen($bytes);
+            fclose($fp);
+            if(!$ok||!@link($tmp,$target)){@unlink($target.'.sig');throw new \RuntimeException;}
             return back()->with('notice','Paquete verificado. Revisa los detalles antes de instalar.');
         }catch(\Throwable){
+            \App\Services\Security31::alert('Carga de actualización rechazada.',$tmp);
             return back()->withErrors(['package'=>'Revisa la firma, la versión de origen y si ya existe el ZIP.']);
         }finally{if($tmp&&is_file($tmp))unlink($tmp);}
     }

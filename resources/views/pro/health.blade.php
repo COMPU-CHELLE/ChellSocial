@@ -8,8 +8,10 @@ $failed=$c->postsAll()->whereIn('delivery',['Revisar','Fallida'])->latest('updat
 <article class="box"><h3>Entregas activas</h3><strong class="metric">{{(clone $queue)->count()}}</strong><a href="{{$base}}?page=envios">{{$queue->where('slot','<',now($day->timezoneName)->subMinutes(30))->count()}} con más de 30 minutos de retraso</a></article>
 <article class="box"><h3>Almacenamiento</h3><strong class="metric">{{$used}} MB</strong>{{$limit?$limit.' MB de cuota':'Sin cuota adicional'}}@if($limit)<progress value="{{$used}}" max="{{$limit}}"></progress>@if($used>=.85*$limit)<b class="warn">Espacio próximo a agotarse</b>@endif @endif</article>
 <article class="box"><h3>{{$b->plan}}</h3>Vigencia · {{$b->paid_until??'Sin fecha límite'}} @if($b->suspended||($b->paid_until&&$b->paid_until<=$day->addDays(7)->toDateString()))<p class="warn">Revisa tu suscripción.</p>@endif</article></div>
+<div class="bar101" aria-label="Secciones">
+<button type="button" data-show="networks">Conexiones</button><button type="button" data-show="delivery">Entregas</button><button type="button" data-show="prefs">Preferencias</button><button type="button" data-show="events">Historial</button></div>
+<section class="module101" data-pane="networks">
 <article class="box"><div class="row"><h2 class="grow">Conexiones</h2><a href="{{$base}}?page=redes">Gestionar redes</a></div>
-<p>Estado de las conexiones guardadas. La renovación automática se intenta al usar la cuenta cerca del vencimiento.</p>
 <div class="proGrid">@foreach(['Facebook','Instagram','YouTube','TikTok','LinkedIn'] as $net)
 @php($expires=$net==='LinkedIn'?((new App\Services\LinkedChannel($b->id))->active()['expires']??null):($channels->get($net)?->expires))
 @php($auto=filled($channels->get($net)?->renewal))
@@ -41,16 +43,27 @@ $failed=$c->postsAll()->whereIn('delivery',['Revisar','Fallida'])->latest('updat
 @endforeach
 </details>
 @endif
+
+</section>
+<section class="module101" data-pane="delivery">
 <article class="box"><h2>Entregas por revisar</h2><p>Comprueba el canal antes de liberar un envío. El reintento requiere nueva autorización.</p>
 @forelse($failed as $p)<a class="entry" href="{{$base}}?page=agenda&edit={{$p->id}}&day={{substr($p->slot,0,10)}}">{{$p->network}} · #{{$p->id}} · {{$p->slot}}<small>{{Str::limit($p->result,180)}}</small></a>@empty<p>Sin incidencias de entrega abiertas.</p>@endforelse</article>
+@include('pro.coverage30')
+
+</section>
+<section class="module101" data-pane="prefs">
 <article class="box"><h2>Preferencias de empresa</h2>
 @if(auth()->id()===config('studio.superuser'))<a href="{{$base}}?page=admin">Configurar correo e IA en Administración →</a>@endif
-@if(in_array(config('mail.default'),['log','array']))<p class="warn">Correo saliente pendiente. Configura SMTP antes de activar el informe mensual.</p>@endif
+@if(in_array(config('mail.default'),['log','array']))<p class="warn">El envío de informes por correo está pendiente de activación.</p>@endif
 <form method="post">@csrf<label>Tono e identidad para IA<textarea name="tone" maxlength="300">{{$settings['tone']??''}}</textarea></label>
 <label><input type="checkbox" name="mail" value="1" @checked(!empty($settings['mail']))> Enviar el resumen el día 1 a mi correo de administrador ({{auth()->user()->email}})</label>
-<p>Al guardar, el destinatario será tu cuenta si marcas la casilla. Transporte configurado · {{config('mail.default')}}. Requiere correo saliente operativo.</p>
 <button>Guardar preferencias</button></form>
 @foreach($c->rows('mailLog')->take(3) as $month=>$doc)<small>{{$month}} · {{$doc['state']}}</small>@endforeach</article>
+
+</section>
+<section class="module101" data-pane="events">
 @foreach(['incident'=>'Incidencias','activity'=>'Actividad del equipo'] as $kind=>$label)
 <details class="box"><summary>{{$label}} · últimos 50 registros</summary><label>Buscar en el historial<input type="search" oninput="this.closest('details').querySelectorAll('.entry').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(this.value.toLowerCase()))"></label>@forelse($c->rows($kind)->take(50) as $log)<div class="entry">{{$stamp($log['at'])}} · {{$log['text']}}</div>@empty<p>Sin registros desde la instalación.</p>@endforelse</details>
 @endforeach
+
+</section>

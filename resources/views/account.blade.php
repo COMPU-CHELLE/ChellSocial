@@ -7,7 +7,12 @@
 <h2>{{$title}}</h2>
 @if($mode==='register')<label>Tu nombre<input required name="name" value="{{old('name')}}"></label><label>Empresa<input required name="company" value="{{old('company')}}"></label>@endif
 @if($mode==='reset')<input type="hidden" name="token" value="{{$token}}">@endif
+@if($mode==='login')
+<label>Correo o código<input id="login31" required name="email" autocomplete="username" value="{{old('email')}}"></label>
+<small>Si compartes el código ADMIN, usa tu correo la primera vez en este navegador o para cambiar de cuenta.</small>
+@else
 <label>Correo electrónico<input type="email" required name="email" value="{{old('email',request('email'))}}"></label>
+@endif
 @if($mode!=='forgot')<label>Contraseña<input type="password" required name="password"></label>@endif
 @if(in_array($mode,['register','reset']))<label>Confirmar contraseña<input type="password" name="password_confirmation" required></label><p>Usa entre 12 y 72 caracteres.</p>@endif
 <button class="full">{{$title}}</button>

@@ -12,7 +12,7 @@
 <option value="{{$key23}}">{{$label23}}</option>
 @endforeach
 </select></div>
-<small>Barra superior · mes actual hasta hoy. Barra inferior · mes anterior completo. — indica falta de medición. Elige una red para abrir su analítica.</small>
+<small>Mes actual arriba · Mes anterior abajo</small>
 <div aria-live="polite">
 @foreach($networks as $n23)
 @php($vals23=[$curr['groups'][$n23]??['count'=>0],$prev['groups'][$n23]??['count'=>0]])

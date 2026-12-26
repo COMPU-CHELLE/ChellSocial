@@ -3,7 +3,7 @@ namespace App\Services;
 
 class Workspace27 extends Centro
 {
-    const MODULES = ['crm'=>'Editar fichas CRM','bandeja'=>'Gestionar conversaciones','media'=>'Gestionar biblioteca','agenda'=>'Mover, duplicar e importar en calendario'];
+    const MODULES = ['compose'=>'Crear y editar publicaciones','delete'=>'Retirar publicaciones y usar papelera','send'=>'Autorizar entregas y lotes','reply'=>'Enviar respuestas','export'=>'Descargar informes','ai'=>'Generar contenido y sugerencias','crm'=>'Editar fichas CRM','bandeja'=>'Gestionar conversaciones','media'=>'Gestionar biblioteca','agenda'=>'Mover, duplicar e importar en calendario'];
     const ALERTS = ['messages'=>'Mensajes','drafts'=>'Borradores','issues'=>'Incidencias','reminders'=>'Recordatorios'];
 
     public function personal($kind, $uid=null)

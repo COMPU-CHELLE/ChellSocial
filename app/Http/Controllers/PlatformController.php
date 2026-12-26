@@ -34,15 +34,15 @@ class PlatformController extends Controller
                     Platform::put('access', ['open' => (bool) $v['open'], 'days' => (int) $v['days']]);
                     break;
                 case 'plan':
-                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'price'=>'nullable|integer|min:0|max:999999999','mb'=>'nullable|integer|min:0|max:1000000','seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
-                    Platform::put('plan.'.$v['plan'], ['price'=>$v['price']??null,'mb'=>(int)($v['mb']??0),'ai'=>$r->boolean('ai'),'seats' => (int) $v['seats'], 'channels' => (int) $v['channels']]);
+                    $v = $r->validate(['plan' => ['required', Rule::in(Platform::PLANS)], 'price'=>'nullable|integer|min:0|max:999999999','mb'=>'nullable|integer|min:0|max:1000000','off'=>'nullable|array','off.*'=>'in:crm,bandeja,informes,analisis','requests'=>'nullable|integer|between:0,1000000','seats' => 'required|integer|min:0|max:9999', 'channels' => 'required|integer|min:0|max:5']);
+                    Platform::put('plan.'.$v['plan'], ['price'=>$v['price']??null,'mb'=>(int)($v['mb']??0),'off'=>$v['off']??[],'requests'=>(int)($v['requests']??0),'ai'=>$r->boolean('ai'),'seats' => (int) $v['seats'], 'channels' => (int) $v['channels']]);
                     break;
                 case 'member':
                     $v = $r->validate(['brand' => 'required|integer|exists:brands,id', 'email' => 'required|email|exists:users,email', 'role' => 'required|in:Admin,Editor,Lectura,Retirar']);
                     $uid=DB::table('users')->where('email',$v['email'])->value('id');
                     DB::transaction(function()use($v,$uid){
                         $old=DB::table('brand_members')->where(['brand_id'=>$v['brand'],'user_id'=>$uid])->value('role');
-                        Platform::member($v['brand'],$uid,$v['role']);
+                        Platform::member($v['brand'],$uid,$v['role'],true);
                         (new \App\Services\Pro($v['brand']))->logEvent('activity',auth()->user()->name.' · Usuario #'.$uid.' · '.($old??'Sin acceso').' → '.$v['role']);
                     });
                     break;

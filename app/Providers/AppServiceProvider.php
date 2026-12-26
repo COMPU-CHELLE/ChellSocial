@@ -38,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         Event::listen(RequestHandled::class, function ($event) {
+            try { \App\Services\Audit29::record($event); } catch (\Throwable $error) { report($error); }
             $r = $event->request;
             if (! $r->isMethod('post') || $r->input('action') === 'autoInbox' || ! $r->route() || ! auth()->check() || $r->is('*/avisos')) {
                 return;

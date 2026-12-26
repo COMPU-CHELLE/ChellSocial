@@ -38,6 +38,7 @@ class DailyDrafts
         }
         $result = 'No se creó contenido. Revisa la conexión y la configuración de IA.';
         try {
+            Launch::usage($brand,true);
             $text = Writer::text($provider, [
                 'model' => config('chell.model'), 'store' => false, 'max_output_tokens' => 3200,
                 'instructions' => 'Devuelve únicamente un arreglo JSON de textos, uno por horario, en el mismo orden. Escribe en español colombiano. Alterna consejos, oferta de servicios e interacción. Máximo 500 caracteres por texto. No inventes precios, promesas, fechas comerciales ni testimonios.',

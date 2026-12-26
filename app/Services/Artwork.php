@@ -17,6 +17,7 @@ class Artwork
         }
         $info = json_decode($brand->details ?? '{}', true);
         $prompt = 'Crea un diseño social cuadrado para '.$brand->name.'. Color principal '.($info['color'] ?? '#5847d9').'. Ilustración editorial tecnológica. Un título muy corto en español, alto contraste y márgenes amplios. No inventes logotipos, precios o contactos. Tema: '.$topic;
+        Launch::usage($brand->id,true);
         $res = Http::withToken(config('chell.key'))->withoutRedirecting()->timeout(160)->post('https://api.openai.com/v1/images/generations', ['model' => config('studio.images'), 'prompt' => $prompt, 'n' => 1, 'size' => '1024x1024']);
         $raw = $res->successful() ? base64_decode((string) $res->json('data.0.b64_json'), true) : false;
         $meta = $raw ? @getimagesizefromstring($raw) : null;

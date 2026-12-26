@@ -10,7 +10,7 @@ use ZipArchive;
 
 final class ReleaseLibrary
 {
-    const VERSION = '2.8';
+    const VERSION = '4.2';
 
     public static function folder(): string
     {
@@ -47,7 +47,14 @@ final class ReleaseLibrary
             return null;
         }
         try {
-            $pkg = self::read($packages[$version]);
+            $candidate=$packages[$version];
+            if(!is_file(Security31::key())||!is_file($candidate.'.sig')){
+                if(is_file(Security31::key())&&!is_file($candidate.'.sig')&&filemtime($candidate)<time()-1800)
+                    Security31::alert('Paquete sin firma después de 30 minutos.',$candidate);
+                $notice='Falta la firma .zip.sig o la clave pública. La instalación está bloqueada.';
+                return null;
+            }
+            $pkg = Security31::signed($candidate);
             if (($pkg['version'] ?? null) !== $version) {
                 throw new \RuntimeException;
             }
@@ -59,6 +66,7 @@ final class ReleaseLibrary
 
             return $pkg;
         } catch (\Throwable) {
+            Security31::alert('Paquete rechazado en actualizaciones.',$packages[$version]);
             $notice = "No se pudo validar ChellSocial-$version.zip. Comprueba que la carga terminó y que el archivo está completo.";
 
             return null;
@@ -77,7 +85,7 @@ final class ReleaseLibrary
         try {
             $seen = [];
             $total = 0;
-            if ($z->numFiles > 520) {
+            if ($z->numFiles > 253) {
                 throw new \RuntimeException;
             }
             for ($i = 0; $i < $z->numFiles; $i++) {
@@ -87,6 +95,7 @@ final class ReleaseLibrary
                 if (isset($seen[$name]) || $total > 33554432 || $s['size'] > 4194304 || ! preg_match('~^ChellSiguiente/[a-zA-Z0-9_./-]*$~D', $name) || str_contains($name, '..') || str_contains($name, '//')) {
                     throw new \RuntimeException;
                 }
+                if($s['size']>131072&&$s['size']>max(1,$s['comp_size'])*150)throw new \RuntimeException;
                 $seen[$name] = true;
             }
             $take = function ($name) use ($z, $out) {
@@ -111,13 +120,19 @@ final class ReleaseLibrary
                 throw new \RuntimeException;
             }
             $info = json_decode($m[1], true, 8, JSON_THROW_ON_ERROR);
+            $expected=['ChellSiguiente/instalar.php','ChellSiguiente/manifest.json','ChellSiguiente/LEEME.txt'];
+            foreach(array_keys($data) as $p)$expected[]='ChellSiguiente/archivos/'.$p;
+            if(array_diff(array_keys($seen),$expected))throw new \RuntimeException;
+            Security31::checkCode($script);
             $digest = hash('sha256', $script).hash('sha256', $manifest);
             $sections = [];
             foreach ($data as $path => $pair) {
                 if (! preg_match('~^(app|routes|resources/views|tests)/[a-zA-Z0-9_./-]+[.]php$~D', $path) || str_contains($path, '..') || str_contains($path, '//') || ! is_array($pair) || ! is_string($pair[1] ?? null)) {
                     throw new \RuntimeException;
                 }
-                $sum = hash('sha256', rtrim(str_replace("\r\n", "\n", $take('archivos/'.$path))));
+                $contents=$take('archivos/'.$path);
+                Security31::checkCode($contents);
+                $sum = hash('sha256', rtrim(str_replace("\r\n", "\n", $contents)));
                 if (! hash_equals($pair[1], $sum)) {
                     throw new \RuntimeException;
                 }
@@ -143,7 +158,7 @@ final class ReleaseLibrary
             throw new \RuntimeException;
         }
         try {
-            $pkg = self::read(self::folder().'/'.$name, $dir);
+            $pkg = Security31::signed(self::folder().'/'.$name, $dir);
             if (! hash_equals($job['fingerprint'], $pkg['fingerprint']) || $pkg['from'] !== self::VERSION || $pkg['version'] !== $job['version']) {
                 throw new \RuntimeException;
             }

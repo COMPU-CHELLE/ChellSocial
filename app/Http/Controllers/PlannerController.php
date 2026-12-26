@@ -64,15 +64,18 @@ class PlannerController extends Controller
     public function create(Request $r)
     {
         abort_unless(\App\Services\Access28::support(),403);
-        $r->validate(['company' => 'required|string|max:90']);
-
-        return redirect()->route('brand', self::newBrand(auth()->id(), $r->company));
+        return redirect('/soporte?page=companies');
     }
 
     public function workspace(Request $r,int $brand,string $section)
     {
-        $b=$this->access($brand,$section!=='alerts');
+        $b=$this->access($brand,!in_array($section,['alerts','version']));
         $c=new \App\Services\Workspace27($brand);
+        if($section==='version'){
+            $notice=\App\Services\Notice31::current();
+            if($notice&&$r->input('event')===$notice['id'])$c->put('version31',(string)auth()->id(),['id'=>$notice['id']]);
+            return back();
+        }
         if($section==='alerts'){
             $r->validate(['off'=>'sometimes|array','off.*'=>['string',Rule::in(array_keys($c::ALERTS))]]);
             $c->put('mute27',(string)auth()->id(),array_values(array_unique($r->input('off',[]))));
@@ -376,10 +379,18 @@ class PlannerController extends Controller
             if ($this->posts($brand)->where('video_id', $id)->exists() || (new \App\Services\Pro($brand))->rows('trash')->contains(fn($x)=>(int)($x['post']['video_id']??0)===$id)) {
                 return back()->withErrors(['file' => 'Video en uso. Revisa el calendario y la papelera.']);
             }
-            DB::table('brand_files')->where('brand_id', $brand)->where('id', $id)->delete();
-            Storage::disk('local')->delete($file->path);
-
-            return back()->with('notice', 'Archivo retirado.');
+            return DB::transaction(function()use($brand,$id){
+                $company=DB::table('brands')->where('id',$brand)->lockForUpdate()->first();
+                $q=DB::table('brand_files')->where('brand_id',$brand)->where('id',$id);
+                $item=$q->lockForUpdate()->first();
+                abort_unless($item,404);
+                if((int)(json_decode($company->details??'{}',true)['logo']??0)===$id||$this->posts($brand)->where('video_id',$id)->exists())return back()->withErrors(['file'=>'Archivo en uso.']);
+                $c=new \App\Services\Workspace27($brand);
+                $c->put('mediaBin30',(string)Str::uuid(),['file'=>(array)$item,'folder'=>$c->personal('folder27',$id)?:'','by'=>auth()->user()->name,'at'=>now(BrandClock::zone($brand))->format('d/m/Y H:i')]);
+                $c->query('folder27')->where('code',(string)$id)->delete();
+                $q->delete();
+                return back()->with('notice','Archivo enviado a la papelera multimedia.');
+            });
         }
 
         return response()->file(Storage::disk('local')->path($file->path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
@@ -396,7 +407,8 @@ class PlannerController extends Controller
         $provider = json_decode($b->details ?? '{}', true)['writer'] ?? 'OpenAI';
         abort_unless($this->aiEnabled($provider), 403);
         $r->validate(['topic' => 'required|string|max:600', 'network' => ['required', Rule::in(self::NETWORKS)]]);
-        try {
+        \App\Services\Launch::usage($brand,true);
+            try {
             $text = Writer::text($provider, [
                 'model' => config('chell.model'), 'store' => false, 'max_output_tokens' => 900,
                 'instructions' => 'Redacta solo un texto breve para la red indicada, en español colombiano, con una llamada a la acción. No inventes datos, precios ni garantías.',
@@ -523,6 +535,39 @@ class PlannerController extends Controller
         (new \App\Services\Pro($brand))->logEvent('activity',auth()->user()->name.' · Plan '.$v['plan'].' · '.($v['suspended']?'Suspendida':'Activa').' · '.($v['paid_until']??'Sin vencimiento'));
 
         return back()->with('notice', 'Estado administrativo guardado.');
+    }
+
+    public function campaign101(Request $r,int $brand)
+    {
+        $b=$this->access($brand,true);
+        foreach(['compose','agenda'] as $rule)\App\Services\Workspace27::check($brand,$rule,$b->role);
+        $data=$r->validate([
+            'name'=>'required|string|max:80','goal'=>'nullable|string|max:150',
+            'start'=>'required|date_format:Y-m-d','time'=>'required|date_format:H:i',
+            'count'=>'required|integer|between:1,40','interval'=>'required|integer|between:1,30',
+            'channels'=>'required|array|min:1|max:5','channels.*'=>['distinct',Rule::in(self::NETWORKS)],
+            'body'=>'required|string|max:4000'
+        ]);
+        $start=\Carbon\CarbonImmutable::parse($data['start'].' '.$data['time'],BrandClock::zone($brand));
+        if($start->isPast())return back()->withErrors(['start'=>'Selecciona una fecha y hora futuras.'])->withInput();
+        return DB::transaction(function()use($brand,$data,$start){
+            \App\Services\Renewal::lock($brand);
+            \App\Services\Platform::capacity($brand);
+            $ids=[];
+            for($i=0;$i<$data['count'];$i++){
+                $date=$start->addDays($i*$data['interval']);
+                foreach($data['channels'] as $net){
+                    $slot=$date->toDateTimeString();
+                    if($this->posts($brand)->where(['slot'=>$slot,'network'=>$net])->exists())
+                        throw \Illuminate\Validation\ValidationException::withMessages(['time'=>"Horario ocupado en $net · $slot. No se crearon borradores."]);
+                    $body=strtr($data['body'],['{numero}'=>(string)($i+1),'{fecha}'=>$date->format('d/m/Y'),'{red}'=>$net]);
+                    $ids[]=DB::table('social_posts')->insertGetId(['brand_id'=>$brand,'network'=>$net,'body'=>$body,'slot'=>$slot,'state'=>'Borrador','created_at'=>now(),'updated_at'=>now()]);
+                }
+            }
+            unset($data['body']);
+            (new \App\Services\Centro($brand))->put('campaign101',(string)\Illuminate\Support\Str::uuid(),$data+['ids'=>$ids,'end'=>$date->toDateString()]);
+            return redirect("/empresa/$brand?page=campana")->with('notice',count($ids).' borradores creados. Sin envíos.');
+        });
     }
 
     public function replicate(int $brand, December $campaign)

@@ -29,8 +29,16 @@ class Book
             throw new Renewal('Activa ZIP en PHP.');
         }
         $z = new ZipArchive;
+        try{Security31::antivirus($r->file('book')->getRealPath());}catch(\Throwable){Security31::alert('Importación Excel rechazada.');throw new Renewal('Revisa el archivo o el antivirus.');}
         if ($z->open($r->file('book')->getRealPath()) !== true) {
             throw new Renewal('Usa un libro XLSX.');
+        }
+        $sum31=0;
+        if($z->numFiles>500)throw new Renewal('Libro demasiado grande.');
+        for($i31=0;$i31<$z->numFiles;$i31++){
+            $meta31=$z->statIndex($i31);
+            $sum31+=$meta31['size'];
+            if($sum31>32000000||str_contains($meta31['name'],'..')||preg_match('/(vbaProject|embeddings|externalLinks)/i',$meta31['name']))throw new Renewal('Contenido no admitido en Excel.');
         }
         $shared = [];
         $list = [];

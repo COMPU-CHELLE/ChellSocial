@@ -316,6 +316,61 @@ Schedule::call(fn()=>\App\Services\PanelRelease::run())->name('chell:actualizaci
         $this->error('Comprueba la longitud y la confirmación.');
         return 1;
     }
-    $u=\App\Models\User::create(['email'=>$mail,'name'=>'Soporte','password'=>$pass]);
+    $u=\App\Models\User::create(['email'=>$mail,'name'=>($mail==='soporte@chellsocial.com'?'FABIAN ARRIETA':'Soporte'),'password'=>$pass]);
     $this->info('Cuenta creada sin privilegios. Para activar Soporte configura CHELL_SUPERADMIN_ID='.$u->id.' en .env y limpia la caché de configuración.');
 });
+
+Artisan::command('chell:copia {id?} {--recuperar-en-vacio}',function(){
+    $id=$this->argument('id');
+    if(!$id){
+        if($this->option('recuperar-en-vacio'))return 1;
+        $this->info(\App\Services\Snapshot30::create());
+        return 0;
+    }
+    if(!preg_match('/^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$/D',$id))return 1;
+    $path=\App\Services\Snapshot30::folder().'/'.$id.'.chell';
+    $n=\App\Services\Snapshot30::verify($path,$id);
+    $this->info("Copia verificada · $n filas");
+    if(!$this->option('recuperar-en-vacio'))return 0;
+    if(!app()->environment(['local','testing']))throw new \RuntimeException('Recupera en una base de pruebas aislada.');
+    DB::transaction(function()use($path,$id){
+        foreach(\App\Services\Snapshot30::TABLES as $t)if(DB::table($t)->exists())throw new \RuntimeException('La base debe estar vacía.');
+        \App\Services\Snapshot30::verify($path,$id,function($table,$row){
+            if($table==='cs_platform'&&in_array($row['code'],['release.status','snapshot.pending']))return;
+            DB::table($table)->insert($row);
+        });
+    });
+    $this->info('Datos recuperados. Mantén el cron apagado en esta copia.');
+});
+
+Artisan::command('chell:recuperar-factor',function(){
+    $uid=(int)config('studio.superuser');
+    if(!$uid||!$this->confirm('¿Desactivar el segundo factor de Soporte e invalidar su configuración?'))return 1;
+    \App\Services\Platform::put('factor31.'.$uid,[]);
+    \App\Services\Security31::alert('Segundo factor desactivado desde terminal. Configúralo de nuevo.');
+});
+
+Artisan::command('chell:revisar-paquete {base}',function(){
+    $tag=$this->argument('base');
+    if(!preg_match('/^v[0-9]+(?:\.[0-9]+){1,3}$/D',$tag))throw new \RuntimeException('Indica una etiqueta como v3.1.');
+    $git=function(...$args){
+        return (new \Symfony\Component\Process\Process(['git',...$args],base_path()))->mustRun()->getOutput();
+    };
+    if($git('status','--porcelain')!=='')throw new \RuntimeException('Revisa los cambios sin confirmar antes de continuar.');
+    $paths=array_filter(explode("\0",$git('diff','--no-renames','--name-only','-z','refs/tags/'.$tag,'HEAD','--')));
+    if(!$paths||count($paths)>250)throw new \RuntimeException('No hay cambios o superan los 250 archivos.');
+    foreach($paths as $path){
+        if(!preg_match('~^(app|routes|resources/views|tests)/[a-zA-Z0-9_./-]+[.]php$~D',$path)||str_contains($path,'..')||!is_file(base_path($path))||is_link(base_path($path)))throw new \RuntimeException('Cambio incompatible con actualización incremental.');
+        $code=$git('show','HEAD:'.$path);
+        if(strlen($code)>4194304)throw new \RuntimeException('Archivo demasiado grande.');
+        \App\Services\Security31::checkCode($code);
+        if(!str_ends_with($path,'.blade.php')){
+            (new \Symfony\Component\Process\Process([PHP_BINARY,'-l']))->setInput($code)->mustRun();
+        }
+        $this->line($path);
+    }
+    $this->info('Revisión básica completada. Revisa el diff y ejecuta las pruebas antes de firmar.');
+});
+
+\Illuminate\Support\Facades\Schedule::call(fn()=>\App\Services\Archive33::automatic())
+    ->name('archivo-comercial')->timezone('America/Bogota')->dailyAt('03:15')->withoutOverlapping(30);

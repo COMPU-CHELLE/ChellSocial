@@ -77,6 +77,8 @@ final class AvisosController extends Controller
         if(in_array('drafts',$muted))$drafts=collect();
         if(in_array('reminders',$muted))$reminders=[];
         if($canRead)$prefs->record(['messages'=>$messages,'issues'=>$links($issues),'drafts'=>$links($drafts),'reminders'=>$reminders]);
+        $release31=\App\Services\Notice31::current();
+        if(\App\Services\Notice31::unread($brand,$release31))array_unshift($reminders,['network'=>'ChellSocial','type'=>$release31['title'].' · '.$release31['version'],'when'=>$release31['date'].' Bogotá','url'=>$base.'?page=perfil#version31']);
         return response()->json(['reminders'=>$reminders,'through' => $max, 'total' => $total, 'threads' => $threads, 'messages' => $messages, 'draftCount' => $drafts->count(), 'drafts' => $links($drafts), 'issueCount' => $issues->count(), 'issues' => $links($issues)])->header('Cache-Control', 'private, no-store');
     }
 }

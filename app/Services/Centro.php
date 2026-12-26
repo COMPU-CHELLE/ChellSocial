@@ -61,6 +61,11 @@ class Centro
         if ($net) {
             $q->where('network', $net);
         }
+        if($campaign && !in_array($campaign,['dic','otras'],true)){
+            $selection=$this->rows('campaign101')->get($campaign);
+            abort_unless($selection,404);
+            $q->whereIn('id',$selection['ids']);
+        }
         if ($campaign === 'dic') {
             $q->whereNotNull('dec_piece');
         }

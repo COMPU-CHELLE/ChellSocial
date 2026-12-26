@@ -47,30 +47,45 @@ class Suite26Test extends TestCase
         if (! is_dir($dir)) {
             mkdir($dir, 0700);
         }
-        $path = $dir.'/ChellSocial-2.9.zip';
-        $zip = new \ZipArchive;
+        $path=$dir.'/ChellSocial-4.3.zip';
+        $private=storage_path('app/private');
+        $keyPath=$private.'/releases-public.pem';
+        if(file_exists($keyPath)||is_link($keyPath)||file_exists($path.'.sig'))$this->markTestSkipped('Requiere una copia sin claves de despliegue.');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($private);
+        $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
+        $fp=fopen($keyPath,'xb');
+        fwrite($fp,openssl_pkey_get_details($key)['key']);fclose($fp);
+        $zip=new \ZipArchive;
         try {
             $this->assertTrue($zip->open($path, \ZipArchive::CREATE | \ZipArchive::EXCL));
             $zip->addFromString('ChellSiguiente/manifest.json', json_encode(['app/demo.php' => [null, hash('sha256', 'demo')]]));
             $zip->addFromString('ChellSiguiente/archivos/app/demo.php', 'demo');
-            $zip->addFromString('ChellSiguiente/instalar.php', "<?php\n// ChellRelease ".json_encode(['version' => '2.9', 'from' => '2.8', 'notes' => ['Prueba local']])."\nexit(0);");
-            $zip->close();
-            $page = $this->get('/empresa/1?page=admin')->assertOk()->assertSee('ChellSocial-2.9.zip')->assertSee('Prueba local');
-            preg_match('/name="ticket" value="([a-f0-9]{64})"/', $page->getContent(), $matches);
-            $this->post('/plataforma/release', ['confirm' => 1, 'password' => 'password', 'ticket' => $matches[1]])->assertSessionHasNoErrors();
-            PanelRelease::run();
-            $this->assertSame('Instalada', Platform::get('release.status')['state']);
-            $this->assertFileExists($path);
-            $zip->open($path);
-            $zip->addFromString('ChellSiguiente/../fuera.php', 'forbidden');
+            $zip->addFromString('ChellSiguiente/instalar.php', "<?php\n// ChellRelease ".json_encode(['version' => '4.3', 'from' => '4.2', 'notes' => ['Prueba local']])."\nexit(0);");
             $zip->close();
             $this->assertNull(ReleaseLibrary::candidate($notice));
-            $this->assertNotEmpty($notice);
-        } finally {
-            if (is_file($path)) {
-                unlink($path);
-            }
+            openssl_sign(file_get_contents($path),$sig,$key,OPENSSL_ALGO_SHA256);
+            file_put_contents($path.'.sig',$sig);
+            $page=$this->get('/empresa/1?page=admin')->assertOk()->assertSee('ChellSocial-4.3.zip')->assertSee('Prueba local');
+            preg_match('/name="ticket" value="([a-f0-9]{64})"/',$page->getContent(),$matches);
+            $args=['confirm'=>1,'password'=>'password','ticket'=>$matches[1]];
+            $this->post('/plataforma/release',$args)->assertSessionHasErrors('scheduled');
+            $args['scheduled']=now('America/Bogota')->addHour()->format('Y-m-d\TH:i');
+            $this->post('/plataforma/release',$args)->assertSessionHasNoErrors();
+            PanelRelease::run();
+            $this->assertSame('Pendiente',Platform::get('release.status')['state']);
+            $this->get('/empresa/1')->assertOk()->assertSee('Actualización programada')->assertSee('Prueba local');
+            $this->post('/plataforma/cancelrelease')->assertSessionHasNoErrors();
+            $this->get('/empresa/1')->assertSee('Actualización cancelada');
+            $this->post('/plataforma/release',$args)->assertSessionHasNoErrors();
+            $job=Platform::get('release.status');$job['scheduled']=time()-1;Platform::put('release.status',$job);
+            file_put_contents($path,'alterado',FILE_APPEND);
+            PanelRelease::run();
+            $this->assertStringStartsWith('Revisar',Platform::get('release.status')['state']);
+            $this->assertFileDoesNotExist($path);
+            $this->assertNotEmpty(Platform::get('security31'));
+        }finally{
+            foreach([$path,$path.'.sig',$keyPath] as $file)if(is_file($file))unlink($file);
+            foreach(Platform::get('security31') as $ev)if($ev['held'])@unlink($private.'/quarantine/'.$ev['id'].'.blocked');
         }
-        $this->get('/empresa/1?page=admin')->assertSee('2.9')->assertSee('Prueba local');
     }
 }

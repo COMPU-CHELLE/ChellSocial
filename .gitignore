@@ -27,23 +27,18 @@ Homestead.yaml
 Thumbs.db
 
 *.zip
-*.zip.sig
+*.sig
 *.pem
 *.bak
 *.php.txt
-*.sqlite
-/ChellSiguiente/
+/routes/web-respaldo.php
+/database/*.sqlite
 /storage/app/*
 !/storage/app/private/
 !/storage/app/public/
 
-# Respaldos e instaladores
-routes/web-respaldo.php
-*.bak
-*.php.txt
-*.zip
-*.zip.sig
-*.pem
 /ChellSuite/
-/ChellSuite21/
+/ChellSuite*/
 /ChellSiguiente/
+/actualizaciones/*
+!/actualizaciones/.gitignore

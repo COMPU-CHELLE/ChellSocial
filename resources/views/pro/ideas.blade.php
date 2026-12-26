@@ -10,5 +10,5 @@ $available=App\Services\Writer::ready($details['writer']??'OpenAI')&&((int)confi
 <label>Mes<input type="month" name="month" required value="{{$today->format('Y-m')}}"></label></div>
 <label>Objetivo o texto<textarea name="brief" required maxlength="3000"></textarea></label>
 <p>Se envían al proveedor el texto, nombre y tono de marca, junto con totales y horarios de los últimos 90 días. El resultado queda para revisión.</p><button>Generar propuesta</button></form>
-@else<p>El administrador debe habilitar la IA y configurar el proveedor.</p>@endif
+@else<p>El asistente aún no está disponible para tu cuenta.</p>@endif
 @if($idea)<h3>Última propuesta · {{$idea['net']}}</h3><textarea rows="9" readonly onclick="this.select()">{{$idea['answer']}}</textarea><a href="{{$base}}?page=agenda&new=1&network={{$idea['net']}}">Abrir editor</a>@endif</article>

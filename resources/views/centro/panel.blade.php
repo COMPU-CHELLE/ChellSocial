@@ -2,6 +2,8 @@
 @section('content')
 @include('centro.style')
 @php
+$filters101=(new App\Services\Centro($b->id))->rows('campaign101')->map(fn($v)=>$v['name'])->all();
+if(DB::table('social_posts')->where('brand_id',$b->id)->whereNotNull('dec_piece')->exists())$filters101+=['dic'=>'Campaña de diciembre','otras'=>'Fuera de diciembre'];
 $d['top']=array_values(array_filter($d['top'],fn($r)=>($r['actions']??0)>0));
 $s=$d['total'];$old=$d['prior'];$fields=App\Services\Centro::FIELDS;
 $fmt=fn($v)=>is_numeric($v)?number_format($v,0,',','.'):'—';
@@ -13,14 +15,20 @@ $intro=$s['count'].' publicaciones confirmadas. '.$s['samples'].' con datos de r
 <div class="hero row">
 @if(!empty($details['logo']))<img src="{{$base}}/file/{{(int)$details['logo']}}" alt="">@endif
 <div class="grow"><small>{{mb_strtoupper($b->name)}} · CHELLSOCIAL</small><h1>{{$title}}</h1>
-<p>{{$d['from']}} — {{$d['to']}} · {{$d['net']?:'Todas las redes'}} · {{['dic'=>'Diciembre 20 × 4','otras'=>'Otras piezas',''=>'Todas las campañas'][$d['campaign']]}}</p></div>
+<p>{{$d['from']}} — {{$d['to']}} · {{$d['net']?:'Todas las redes'}} · {{$d['campaign']?($filters101[$d['campaign']]??'Campaña guardada'):'Todas las campañas'}}</p></div>
 <div class="row noprint"><a class="pill" href="{{$base}}/centro/{{$page==='analisis'?'informes':'analisis'}}?{{http_build_query($params)}}">{{$page==='analisis'?'Crear reporte':'Ver analítica'}}</a><button onclick="window.print()">Imprimir / PDF</button></div></div>
 @if(!$saved)
 @include('centro.sync')
 <form class="box ctrl noprint" method="get">
 <label>Desde<input type="date" name="from" value="{{$d['from']}}" required></label><label>Hasta<input type="date" name="to" value="{{$d['to']}}" required></label>
 <label>Red<select name="net"><option value="">Todas</option>@foreach($networks as $n)<option @selected($n===$d['net'])>{{$n}}</option>@endforeach</select></label>
-<label>Campaña<select name="campaign"><option value="">Todas</option><option value="dic" @selected($d['campaign']==='dic')>Diciembre 20 × 4</option><option value="otras" @selected($d['campaign']==='otras')>Otras piezas</option></select></label>
+@if(count($filters101))
+<label>Campaña<select name="campaign"><option value="">Todas</option>
+@foreach($filters101 as $key101=>$name101)
+<option value="{{$key101}}" @selected($d['campaign']===$key101)>{{$name101}}</option>
+@endforeach
+</select></label>
+@endif
 <button>Aplicar</button><a class="pill" href="{{$url}}">30 días</a></form>
 @endif
 @if($page==='informes'||$saved)

@@ -29,4 +29,12 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function getCodeAttribute(): ?string
+    {
+        if (!$this->exists) return null;
+        if ($this->id === config('studio.superuser')) return 'SOPORTE';
+        return \Illuminate\Support\Facades\DB::table('brand_members')
+            ->where(['user_id'=>$this->id,'role'=>'Admin'])->exists() ? 'ADMIN' : null;
+    }
 }

@@ -1,7 +1,7 @@
 @include('youtubebatch')
 @include('tiktokbatch')
 @include('igcampaign')
-<section class="box launch"><small>24 – 30 DIC 2026 · {{$today->timezoneName}}</small>
+<section class="box launch launch102"><small>24 – 30 DIC 2026 · {{$today->timezoneName}}</small>
 <h2>Una campaña en cuatro redes</h2>
 <p>Gestiona las cuatro redes desde ChellSocial. Cada canal mantiene su propia autorización.</p>
 @if($b->role==='Admin')

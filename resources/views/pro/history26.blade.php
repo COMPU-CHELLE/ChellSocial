@@ -18,7 +18,7 @@
 <div class="folder26"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2zM3 10h18"/></svg>
 <div><b>Carpeta de actualizaciones</b>
 <code>ChellSocial/actualizaciones/</code>
-<small>Sube el ZIP original desde Hostinger sin descomprimirlo. Pulsa «Consultar estado» y revisa los detalles antes de confirmar.</small>
+<small>Sube primero el ZIP completo y después la firma .zip.sig. Conserva la clave privada fuera del servidor. Pulsa «Consultar estado» y revisa los detalles antes de confirmar.</small>
 @if(!is_dir(base_path('actualizaciones')))<p class="u25warn">Crea la carpeta actualizaciones junto a artisan.</p>@endif
 @if($panel25['notice'])<p class="u25warn">{{$panel25['notice']}}</p>@endif
 @if(isset($packet['archive']))<p>Paquete detectado · {{$packet['archive']}}</p>@endif
@@ -28,7 +28,7 @@
 <tbody>
 @forelse($ledger26['rows'] as $event26)
 <tr>
-<td data-label="Versión"><b>{{$event26['version']}}</b></td>
+<td data-label="Versión"><b>{{App\Services\Launch::label($event26['version'])}}</b></td>
 <td data-label="Fecha local">{{$stamp25($event26['at'])}}</td>
 <td data-label="Responsable">{{$event26['who']}}</td>
 <td data-label="Archivos">{{$event26['count']??'—'}}</td>

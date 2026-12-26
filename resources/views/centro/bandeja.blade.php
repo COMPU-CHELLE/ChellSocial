@@ -90,7 +90,7 @@ $stamp=date_create('@'.$recent['time'])->setTimezone($localZone);
 <form class="ctrl" method="post" action="{{$url}}">@csrf<input type="hidden" name="thread" value="{{$thread['thread']}}">
 <label>Asignar<select name="owner"><option value="">Sin asignar</option>@foreach($team as $id=>$name)<option value="{{$id}}" @selected(($meta['owner']??null)==$id)>{{$name}}</option>@endforeach</select></label>
 <label>Estado<select name="state">@foreach(['Pendiente','En curso','Resuelto'] as $v)<option @selected($thread['state']===$v)>{{$v}}</option>@endforeach</select></label>
-<label>Etiqueta<input name="tag" value="{{$meta['tag']??''}}" maxlength="50"></label><label><input type="checkbox" name="lead" value="1" @checked($meta['lead']??false)> Oportunidad</label><button name="action" value="organize">Actualizar</button></form>
+<label>Etiqueta<input name="tag" value="{{$meta['tag']??''}}" maxlength="50"></label><label @if(request()->attributes->get("noCrm29")) hidden @endif><input type="checkbox" name="lead" value="1" @checked($meta['lead']??false)> Oportunidad</label><button name="action" value="organize">Actualizar</button></form>
 <div class="scroll" id="dialogue">@foreach($thread['items'] as $m)
 <div class="bubble {{isset($m['agent'])?($m['mode']==='note'?'note':'out'):''}}"><small>{{$m['agent']??$m['name']}} · {{date_create('@'.$m['time'])->setTimezone($localZone)->format('d/m/Y H:i')}} {{isset($m['agent'])?($m['mode']==='note'?'· Nota interna':(!empty($m['external'])?'· Respuesta externa registrada':'· Enviado')):''}}</small><br>{{$m['body']}}
 @foreach($m['photos']??[] as $img)

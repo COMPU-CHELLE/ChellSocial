@@ -4,12 +4,13 @@
 $base='/empresa/'.$b->id;
 $inactive=$b->suspended||($b->paid_until&&$b->paid_until<$today->toDateString());
 $write=$b->role!=='Lectura'&&!$inactive;
-$showCreate=$write&&(!request()->attributes->get('limited28')||!in_array('agenda',App\Services\Access28::hidden($b->id)))&&in_array($page,['inicio','agenda','campana','archivos'],true);
+$mayCompose29=$b->role==='Admin'||!in_array('compose',(new App\Services\Workspace27($b->id))->personal('deny27'));
+$showCreate=$write&&$mayCompose29&&(!request()->attributes->get('limited28')||!in_array('agenda',App\Services\Access28::hidden($b->id)))&&in_array($page,['inicio','agenda','campana','archivos'],true);
 $link=fn($args=[])=>$base.'?'.http_build_query(array_merge(['day'=>$day->toDateString(),'view'=>$view,'page'=>$page],request()->only(['network','q','state']),$args));
 $week=fn($date)=>$link(['day'=>$date->toDateString()]);
 $dates=collect(range(0,$days-1))->map(fn($i)=>$start->addDays($i));
 $groups=$posts->groupBy(fn($p)=>substr($p->slot,0,10));
-$names=['campana'=>'Campaña de diciembre','admin'=>'Administración','envios'=>'Envíos','inicio'=>'Resumen','agenda'=>'Planificación','archivos'=>'Multimedia','marca'=>'Identidad de empresa','planes'=>'Automatizaciones','datos'=>'Analítica local','redes'=>'Redes sociales','perfil'=>'Mi perfil','ia'=>'Asistente IA'];
+$names=['campana'=>'Campañas','admin'=>'Administración','envios'=>'Envíos','inicio'=>'Resumen','agenda'=>'Planificación','archivos'=>'Multimedia','marca'=>'Identidad de empresa','planes'=>'Automatizaciones','datos'=>'Analítica local','redes'=>'Redes sociales','perfil'=>'Mi perfil','ia'=>'Asistente IA'];
 $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','TikTok'=>'♪'];
 @endphp
 <div class="row heading"><div class="grow"><small>{{$today->timezoneName}} · {{mb_strtoupper($today->locale('es')->isoFormat('ddd D MMM YYYY'))}}</small><h1>{{$names[$page]}}</h1></div>
@@ -19,6 +20,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 @if($page==='ia') @include('pro.style') @include('pro.ideas') @endif
 @if($page==='datos') @include('results') @endif
 @if(in_array($page,['inicio','agenda','datos']))
+@if($page==='inicio')<details class="box" @if(request()->hasAny(['day','view'])) open @endif><summary>Agenda del periodo</summary>@endif
 <div class="row controls"><h2 class="grow">{{$view==='mes'?$start->locale('es')->isoFormat('MMMM YYYY'):($view==='dia'?$start->locale('es')->isoFormat('ddd D MMM YYYY'):$start->locale('es')->isoFormat('D MMM').' – '.$end->subDay()->locale('es')->isoFormat('D MMM YYYY'))}}</h2>
 <div class="tabs">@foreach(['dia'=>'Día','semana'=>'Semana','mes'=>'Mes'] as $k=>$txt)<a href="{{$link(['view'=>$k])}}" class="{{$view===$k?'selected':''}}">{{$txt}}</a>@endforeach</div>
 <a class="soft" href="{{$week($prev)}}" aria-label="Anterior">←</a><a class="soft" href="{{$week($today)}}">Hoy</a><a class="soft" href="{{$week($end)}}" aria-label="Siguiente">→</a></div>
@@ -51,7 +53,7 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <div class="box"><small>{{$label}}</small><strong>{{$value}}</strong></div>
 @endforeach</div>
 <div class="split"><article class="box"><div class="row"><h2 class="grow">Contenido por día</h2><a href="{{$link(['page'=>'agenda'])}}">Ver calendario →</a></div>
-<p>Selecciona una barra para abrir ese día.</p>
+
 <div class="chart">@foreach($dates as $dt)
 @php($v=count($groups->get($dt->toDateString(),[])))
 <a title="{{$dt->format('d/m')}} · {{$v}} publicaciones" href="{{$link(['page'=>'agenda','day'=>$dt->toDateString(),'view'=>'dia'])}}"><b>{{$v}}</b><span style="height:{{max(3,135*$v/max(1,$groups->max(fn($g)=>count($g))))}}px"></span><small>{{$days>7?$dt->day:$dt->locale('es')->isoFormat('ddd')}}</small></a>
@@ -65,16 +67,16 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 <b class="net {{$p->network}}">{{$labels[$p->network]}}</b><span class="grow">{{Str::limit($p->body,85)}}</span><small>{{substr($p->slot,8,2)}}/{{substr($p->slot,5,2)}} · {{substr($p->slot,11,5)}}</small><em class="{{$p->state==='Planificada'?'ready':''}}">{{$p->delivery??$p->state}}</em></a>
 @empty<p>Este periodo está vacío. Crea una publicación o elige otra fecha.</p>@endforelse</article>
 @endif
-<p>Hora · {{$today->timezoneName}} · Calendario de ChellSocial. Solo se envían las piezas autorizadas en ChellSocial.</p>
+@if($page==='inicio')</details>@endif
 @else
-@if($page==='campana') @include('december') @else @include('tools') @endif
+@if($page==='campana') @include('pro.campaign101') @else @include('tools') @endif
 @endif
 <dialog id="team"><button class="close soft" onclick="this.closest('dialog').close()">Cerrar</button>
 
 @if($b->role==='Admin')<h2>Equipo de {{$b->name}}</h2>
 @foreach($team as $member)<p>{{$member->email}} · {{$member->role}}</p>
 @if($member->role!=='Admin')
-@php($hide28=(new App\Services\Workspace27($b->id))->personal('hide28',$member->user_id))
+@php($hide28=App\Services\Access28::selection($b->id,$member->user_id))
 <details><summary>Visibilidad del usuario</summary><form method="post" action="{{$base}}/visibilidad">@csrf
 <input type="hidden" name="member" value="{{$member->user_id}}">
 <p>Marca los módulos que quieres ocultar. Al limitar el acceso, el usuario inicia en Mi perfil sin resumen general ni campana.</p>
@@ -105,7 +107,13 @@ $labels=['Instagram'=>'◎','Facebook'=>'f','LinkedIn'=>'in','YouTube'=>'▶','T
 @if(!$edit&&preg_match("/^[fp][0-9]+$/",(string)request("source")))<input type="hidden" name="source" value="{{request("source")}}"><img class="thumb" alt="Imagen seleccionada" src="{{$base}}/{{request("source")[0]==="f"?"file":"imagen"}}/{{substr(request("source"),1)}}">@endif
 <label>Red<select name="network">@foreach($networks as $n)<option @selected(old('network',$edit?->network??request('network'))===$n)>{{$n}}</option>@endforeach</select></label>
 <label>Fecha y hora · {{$today->timezoneName}}<input type="datetime-local" name="slot" required value="{{old('slot',$edit?str_replace(' ','T',substr($edit->slot,0,16)):$day->toDateString().'T08:00')}}"></label>
-<label>Texto<textarea name="body" rows="5" required maxlength="5000">{{old('body',$edit?->body)}}</textarea></label>
+@php($copies100=(new App\Services\Centro($b->id))->rows('copy100'))
+@if($copies100->count())
+<label>Usar plantilla<select onchange="if(this.value&&confirm('¿Reemplazar el texto actual?'))this.form.querySelector('textarea[name=body]').value=this.value;this.selectedIndex=0"><option value="">Seleccionar</option>
+@foreach($copies100 as $copy100)<option value="{{$copy100['text']}}">{{$copy100['title']}}</option>@endforeach
+</select></label>
+@endif
+<label>Texto<textarea name="body"  rows="5" required maxlength="5000">{{old('body',$edit?->body)}}</textarea></label>
 <details @if($edit?->video_id||in_array(request('network'),['YouTube','TikTok'])) open @endif><summary>Video para YouTube o TikTok</summary><p>Sube el MP4 desde Multimedia. Usa una publicación sin imagen adjunta.</p>
 <label>Título de YouTube<input name="headline" maxlength="100" value="{{old('headline',$edit?->headline)}}"></label>
 <label>Video<select name="video_id"><option value="">Sin video</option>@foreach($videos as $vid)<option value="{{$vid->id}}" @selected(old('video_id',$edit?->video_id)==$vid->id)>{{$vid->name}}</option>@endforeach</select></label>

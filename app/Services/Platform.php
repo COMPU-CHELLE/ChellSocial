@@ -70,13 +70,21 @@ final class Platform
         }
     }
 
-    public static function member(int $id, int $uid, string $role): void
+    public static function member(int $id, int $uid, string $role, bool $global=false): void
     {
-        DB::transaction(function () use ($id, $uid, $role) {
+        DB::transaction(function () use ($id, $uid, $role, $global) {
             Renewal::lock($id);
             $key = ['brand_id' => $id, 'user_id' => $uid];
             $q = DB::table('brand_members')->where($key);
             $prior = $q->value('role');
+            if($role!=='Retirar'&&$uid===(int)config('studio.superuser')){
+                throw ValidationException::withMessages(['email'=>'El propietario tiene acceso global de Soporte. Usa otra cuenta para la empresa.']);
+            }
+            if(!$prior&&$role!=='Retirar'){
+                DB::table('users')->where('id',$uid)->lockForUpdate()->first();
+                if(!($global && Access28::support()) && DB::table('brand_members')->where('user_id',$uid)->where('brand_id','!=',$id)->exists())
+                    throw ValidationException::withMessages(['email'=>'Esta cuenta ya tiene empresa. Usa un correo independiente.']);
+            }
             if ($prior === 'Admin' && $role !== 'Admin' && DB::table('brand_members')->where(['brand_id' => $id, 'role' => 'Admin'])->count() <= 1) {
                 throw ValidationException::withMessages(['email' => 'Conserva al menos un administrador en la empresa.']);
             }

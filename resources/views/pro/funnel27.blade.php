@@ -4,6 +4,8 @@ $open27=$visible->whereNotIn('stage',['Ganado','Perdido'])->sum('amount');
 $peak27=max(1,$visible->countBy('stage')->max()??0);
 @endphp
 <article class="box"><h2>Embudo comercial · selección actual</h2>
+@php($closed100=$visible->whereIn("stage",["Ganado","Perdido"])->count())
+<p>Conversión de negocios cerrados · {{$closed100?number_format(100*$visible->where("stage","Ganado")->count()/$closed100,1,",",".")."%":"Sin cierres"}} · {{$closed100}} cerrados</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:24px">
 <div>
 @foreach($stages as $stage27)

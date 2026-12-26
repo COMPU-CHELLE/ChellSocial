@@ -30,7 +30,7 @@
 (()=>{
 const root=()=>document.getElementById('updates25');
 let timer,busy=false;
-function schedule(){clearTimeout(timer);if(root()?.dataset.active==='yes'&&!document.hidden)timer=setTimeout(refresh,4500)}
+function schedule(){clearTimeout(timer);if(root()?.dataset.active==='yes'&&!document.hidden)timer=setTimeout(refresh,Math.min(120000,Math.max(4500,Number(root()?.dataset.due||0)*1000-Date.now())))}
 async function refresh(){
  const el=root();if(!el||busy)return;
  if(el.querySelector('#install25:not([hidden])')){el.querySelector('#watchMsg25').textContent='Cierra la confirmación antes de consultar el estado.';return}
